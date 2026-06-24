@@ -91,7 +91,9 @@ export async function exportPdf(originalBytes, pageEdits, pageDimensions) {
     if (customFontCache[key]) return customFontCache[key];
     const path = getCustomFontPath(bold, italic);
     const bytes = await loadFontBytes(path);
-    const font = await pdfDoc.embedFont(bytes, { subset: true });
+    // Setting subset: false because subsetting Noto Sans TTF via fontkit
+    // might drop Vietnamese glyphs unexpectedly, causing invisible text.
+    const font = await pdfDoc.embedFont(bytes, { subset: false });
     customFontCache[key] = font;
     return font;
   }
