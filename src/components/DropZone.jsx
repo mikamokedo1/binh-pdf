@@ -51,21 +51,21 @@ export default function DropZone({ onFileLoad }) {
     >
       <div className="drop-zone-inner">
         <div className="drop-zone-icon">📄</div>
-        <h1 className="drop-zone-title">Open a PDF File</h1>
+        <h1 className="drop-zone-title">Mở File PDF</h1>
         <p className="drop-zone-subtitle">
-          Drop your PDF here to start editing text,<br />
-          add annotations, and save — all in your browser.
+          Kéo thả file PDF vào đây để bắt đầu chỉnh sửa văn bản,<br />
+          thêm chú thích và lưu — tất cả ngay trên trình duyệt.
         </p>
         <button
           className="btn btn-primary"
           onClick={() => fileInputRef.current?.click()}
           id="open-pdf-btn"
         >
-          <span>📁</span> Choose File
+          <span>📁</span> Chọn File
         </button>
-        <p className="drop-zone-or">or drag & drop</p>
+        <p className="drop-zone-or">hoặc kéo & thả</p>
         <p className="drop-zone-hint">
-          Your files never leave your device. Everything runs locally.
+          File của bạn không rời khỏi thiết bị. Mọi thứ chạy cục bộ.
         </p>
         <input
           ref={fileInputRef}

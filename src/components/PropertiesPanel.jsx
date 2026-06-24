@@ -10,44 +10,44 @@ export default function PropertiesPanel({
     return (
       <div className="properties-panel">
         <div className="panel-section">
-          <div className="panel-section-title">Properties</div>
+          <div className="panel-section-title">Thuộc tính</div>
           <p style={{ fontSize: '0.75rem', color: 'var(--text-tertiary)', lineHeight: 1.5 }}>
-            Select a text block to edit its properties, or use the Text tool to add new text.
+            Chọn một khối văn bản để chỉnh sửa thuộc tính, hoặc dùng công cụ Văn bản để thêm chữ mới.
           </p>
         </div>
         <div className="panel-section">
-          <div className="panel-section-title">How to Edit</div>
+          <div className="panel-section-title">Hướng dẫn</div>
           <div style={{ fontSize: '0.72rem', color: 'var(--text-tertiary)', lineHeight: 1.7 }}>
             <p style={{ marginBottom: '8px' }}>
-              <strong style={{ color: 'var(--text-secondary)' }}>1.</strong> <strong style={{ color: 'var(--accent-primary)' }}>Click on any text</strong> in the PDF to select &amp; edit it
+              <strong style={{ color: 'var(--text-secondary)' }}>1.</strong> <strong style={{ color: 'var(--accent-primary)' }}>Nhấp vào văn bản</strong> trên PDF để chọn &amp; sửa
             </p>
             <p style={{ marginBottom: '8px' }}>
-              <strong style={{ color: 'var(--text-secondary)' }}>2.</strong> Modify the text in the editor that appears
+              <strong style={{ color: 'var(--text-secondary)' }}>2.</strong> Chỉnh sửa nội dung trong ô soạn thảo
             </p>
             <p style={{ marginBottom: '8px' }}>
-              <strong style={{ color: 'var(--text-secondary)' }}>3.</strong> Adjust font, size &amp; color in this panel
+              <strong style={{ color: 'var(--text-secondary)' }}>3.</strong> Điều chỉnh phông, cỡ &amp; màu ở bảng này
             </p>
             <p>
-              <strong style={{ color: 'var(--text-secondary)' }}>4.</strong> Click <strong style={{ color: 'var(--accent-primary)' }}>Save PDF</strong> to download
+              <strong style={{ color: 'var(--text-secondary)' }}>4.</strong> Nhấn <strong style={{ color: 'var(--accent-primary)' }}>Lưu PDF</strong> để tải xuống
             </p>
           </div>
         </div>
         <div className="panel-section">
-          <div className="panel-section-title">Tips</div>
+          <div className="panel-section-title">Mẹo</div>
           <div style={{ fontSize: '0.72rem', color: 'var(--text-tertiary)', lineHeight: 1.7 }}>
             <p style={{ marginBottom: '6px' }}>
-              <strong style={{ color: 'var(--text-secondary)' }}>Partial bold:</strong> Select part of the text, then click <strong style={{ color: 'var(--accent-primary)' }}>B</strong> — only that part will be bolded
+              <strong style={{ color: 'var(--text-secondary)' }}>In đậm một phần:</strong> Bôi đen phần văn bản, rồi nhấn <strong style={{ color: 'var(--accent-primary)' }}>B</strong> — chỉ phần đó được in đậm
             </p>
           </div>
         </div>
         <div className="panel-section">
-          <div className="panel-section-title">Shortcuts</div>
+          <div className="panel-section-title">Phím tắt</div>
           <div style={{ fontSize: '0.72rem', color: 'var(--text-tertiary)', lineHeight: 1.7 }}>
-            <p><kbd style={kbdStyle}>V</kbd> Select tool</p>
-            <p><kbd style={kbdStyle}>T</kbd> Text tool</p>
-            <p><kbd style={kbdStyle}>W</kbd> Whiteout tool</p>
-            <p><kbd style={kbdStyle}>Del</kbd> Delete selected</p>
-            <p><kbd style={kbdStyle}>Ctrl+S</kbd> Save PDF</p>
+            <p><kbd style={kbdStyle}>V</kbd> Công cụ chọn</p>
+            <p><kbd style={kbdStyle}>T</kbd> Công cụ văn bản</p>
+            <p><kbd style={kbdStyle}>W</kbd> Công cụ xoá trắng</p>
+            <p><kbd style={kbdStyle}>Del</kbd> Xoá mục đã chọn</p>
+            <p><kbd style={kbdStyle}>Ctrl+S</kbd> Lưu PDF</p>
           </div>
         </div>
       </div>
@@ -83,7 +83,7 @@ export default function PropertiesPanel({
     <div className="properties-panel">
       <div className="panel-section">
         <div className="panel-section-title">
-          {isWhiteout ? 'Whiteout' : 'Text'} Properties
+          Thuộc tính {isWhiteout ? 'Xoá trắng' : 'Văn bản'}
         </div>
 
         <div className="panel-row">
@@ -105,7 +105,7 @@ export default function PropertiesPanel({
           />
         </div>
         <div className="panel-row">
-          <span className="panel-label">W</span>
+          <span className="panel-label">R</span>
           <input
             type="number"
             className="panel-input"
@@ -114,7 +114,7 @@ export default function PropertiesPanel({
           />
         </div>
         <div className="panel-row">
-          <span className="panel-label">H</span>
+          <span className="panel-label">C</span>
           <input
             type="number"
             className="panel-input"
@@ -127,7 +127,7 @@ export default function PropertiesPanel({
       {!isWhiteout && (
         <>
           <div className="panel-section">
-            <div className="panel-section-title">Typography</div>
+            <div className="panel-section-title">Kiểu chữ</div>
 
             {hasPartialSelection && (
               <div style={{
@@ -139,12 +139,12 @@ export default function PropertiesPanel({
                 borderRadius: '6px',
                 border: '1px solid rgba(124, 106, 255, 0.15)',
               }}>
-                ✂ Formatting will apply only to selected text
+                ✂ Định dạng sẽ chỉ áp dụng cho phần đã chọn
               </div>
             )}
 
             <div className="panel-row">
-              <span className="panel-label">Font</span>
+              <span className="panel-label">Phông</span>
               <select
                 className="panel-select"
                 value={selectedBlock.fontFamily}
@@ -157,7 +157,7 @@ export default function PropertiesPanel({
             </div>
 
             <div className="panel-row">
-              <span className="panel-label">Size</span>
+              <span className="panel-label">Cỡ</span>
               <input
                 type="number"
                 className="panel-input"
@@ -169,7 +169,7 @@ export default function PropertiesPanel({
             </div>
 
             <div className="panel-row">
-              <span className="panel-label">Color</span>
+              <span className="panel-label">Màu</span>
               <div className="color-picker-wrapper">
                 <div className="color-swatch" style={{ backgroundColor: selectedBlock.color }}>
                   <input
@@ -187,7 +187,7 @@ export default function PropertiesPanel({
                 className={`tool-btn ${selectedBlock.bold ? 'active' : ''}`}
                 onClick={handleBoldClick}
                 style={{ fontWeight: 'bold' }}
-                data-tooltip={hasPartialSelection ? 'Bold selection' : 'Bold'}
+                data-tooltip={hasPartialSelection ? 'In đậm phần chọn' : 'In đậm'}
               >
                 B
               </button>
@@ -195,7 +195,7 @@ export default function PropertiesPanel({
                 className={`tool-btn ${selectedBlock.italic ? 'active' : ''}`}
                 onClick={handleItalicClick}
                 style={{ fontStyle: 'italic' }}
-                data-tooltip={hasPartialSelection ? 'Italic selection' : 'Italic'}
+                data-tooltip={hasPartialSelection ? 'In nghiêng phần chọn' : 'In nghiêng'}
               >
                 I
               </button>

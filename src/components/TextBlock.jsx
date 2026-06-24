@@ -144,7 +144,7 @@ export default function TextBlock({
         <button
           className="delete-btn"
           onClick={(e) => { e.stopPropagation(); onDelete(block.id); }}
-          data-tooltip="Delete"
+          data-tooltip="Xoá"
         >
           ✕
         </button>

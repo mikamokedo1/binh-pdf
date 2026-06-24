@@ -94,10 +94,10 @@ export default function App() {
         setSelectedId(null);
         setActiveTool(TOOLS.SELECT);
         setZoom(1.0);
-        addToast(`Loaded "${name}" (${doc.numPages} pages)`, 'success');
+        addToast(`Đã mở "${name}" (${doc.numPages} trang)`, 'success');
       } catch (err) {
         console.error(err);
-        addToast('Failed to load PDF. The file may be corrupted.', 'error');
+        addToast('Không thể mở PDF. File có thể bị lỗi.', 'error');
       } finally {
         setLoading(false);
       }
@@ -217,7 +217,7 @@ export default function App() {
 
       // 4. Select the new text block for immediate editing
       setSelectedId(textBlock.id);
-      addToast('Text selected — edit it now or adjust in the panel', 'info');
+      addToast('Đã chọn văn bản — chỉnh sửa ngay hoặc điều chỉnh ở bảng bên', 'info');
     },
     [currentPage, setCurrentEdits, addToast]
   );
@@ -244,7 +244,7 @@ export default function App() {
           y,
           width: 150,
           height: 24,
-          text: 'New text',
+          text: 'Văn bản mới',
           ...DEFAULT_TEXT_PROPS,
         };
         setCurrentEdits((prev) => ({
@@ -439,7 +439,7 @@ export default function App() {
       // Select the formatted block
       setSelectedId(newBlocks.length > 1 ? newBlocks[before ? 1 : 0].id : newBlocks[0].id);
       setTextSelection(null);
-      addToast(`Applied ${property} to selected text`, 'success');
+      addToast(`Đã áp dụng ${property === 'bold' ? 'in đậm' : 'in nghiêng'} cho phần đã chọn`, 'success');
     },
     [textSelection, selectedId, currentEdits.textBlocks, setCurrentEdits, addToast]
   );
@@ -458,12 +458,12 @@ export default function App() {
         pageEdits,
         pageDimensions
       );
-      const saveName = fileName.replace(/\.pdf$/i, '') + '_edited.pdf';
+      const saveName = fileName.replace(/\.pdf$/i, '') + '_da-sua.pdf';
       downloadBlob(modifiedBytes, saveName);
-      addToast(`Saved as "${saveName}"`, 'success');
+      addToast(`Đã lưu thành "${saveName}"`, 'success');
     } catch (err) {
       console.error(err);
-      addToast('Failed to save PDF', 'error');
+      addToast('Lưu PDF thất bại', 'error');
     } finally {
       setLoading(false);
     }
@@ -580,7 +580,7 @@ export default function App() {
             <button
               className={`tool-btn ${activeTool === TOOLS.SELECT ? 'active' : ''}`}
               onClick={() => setActiveTool(TOOLS.SELECT)}
-              data-tooltip="Select & Edit Text (V)"
+              data-tooltip="Chọn & Sửa văn bản (V)"
               id="tool-select"
             >
               ↖
@@ -589,7 +589,7 @@ export default function App() {
             <button
               className={`tool-btn ${activeTool === TOOLS.TEXT ? 'active' : ''}`}
               onClick={() => setActiveTool(TOOLS.TEXT)}
-              data-tooltip="Add New Text (T)"
+              data-tooltip="Thêm văn bản mới (T)"
               id="tool-text"
             >
               T
@@ -598,7 +598,7 @@ export default function App() {
             <button
               className={`tool-btn ${activeTool === TOOLS.WHITEOUT ? 'active' : ''}`}
               onClick={() => setActiveTool(TOOLS.WHITEOUT)}
-              data-tooltip="Whiteout / Erase (W)"
+              data-tooltip="Xoá trắng / Tẩy (W)"
               id="tool-whiteout"
             >
               ▬
@@ -610,10 +610,10 @@ export default function App() {
           <button
             className="btn btn-ghost"
             onClick={handleOpenFile}
-            data-tooltip="Open another PDF"
+            data-tooltip="Mở file PDF khác"
             id="open-another-btn"
           >
-            📂 Open
+            📂 Mở
           </button>
           <button
             className="btn btn-primary"
@@ -621,7 +621,7 @@ export default function App() {
             disabled={totalEdits === 0}
             id="save-btn"
           >
-            💾 Save PDF
+            💾 Lưu PDF
           </button>
         </div>
       </header>
@@ -630,7 +630,7 @@ export default function App() {
       <div className="workspace">
         {/* Sidebar */}
         <div className="sidebar">
-          <div className="sidebar-header">Pages</div>
+          <div className="sidebar-header">Trang</div>
           <div className="sidebar-pages">
             {Array.from({ length: numPages }, (_, i) => i + 1).map((num) => (
               <PageThumbnail
@@ -732,7 +732,7 @@ export default function App() {
               <button
                 className="btn btn-ghost btn-icon"
                 onClick={handleZoomOut}
-                data-tooltip="Zoom Out"
+                data-tooltip="Thu nhỏ"
                 id="zoom-out"
               >
                 −
@@ -741,7 +741,7 @@ export default function App() {
               <button
                 className="btn btn-ghost btn-icon"
                 onClick={handleZoomIn}
-                data-tooltip="Zoom In"
+                data-tooltip="Phóng to"
                 id="zoom-in"
               >
                 +
@@ -752,13 +752,13 @@ export default function App() {
                 style={{ fontSize: '0.7rem' }}
                 id="zoom-fit"
               >
-                Fit
+                Vừa
               </button>
             </div>
             <span className="page-info">
-              Page {currentPage} of {numPages}
+              Trang {currentPage} / {numPages}
               {totalEdits > 0 &&
-                ` · ${totalEdits} edit${totalEdits > 1 ? 's' : ''}`}
+                ` · ${totalEdits} chỉnh sửa`}
             </span>
           </div>
         </div>
