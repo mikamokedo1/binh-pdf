@@ -3,10 +3,10 @@ import fontkit from '@pdf-lib/fontkit';
 
 // ── Custom font paths (served from /public) ────────────
 const FONT_PATHS = {
-  regular: '/fonts/NotoSans-Regular.ttf',
-  bold: '/fonts/NotoSans-Bold.ttf',
-  italic: '/fonts/NotoSans-Italic.ttf',
-  boldItalic: '/fonts/NotoSans-BoldItalic.ttf',
+  regular: '/fonts/Arimo-Regular.ttf',
+  bold: '/fonts/Arimo-Bold.ttf',
+  italic: '/fonts/Arimo-Italic.ttf',
+  boldItalic: '/fonts/Arimo-BoldItalic.ttf',
 };
 
 // Module-level cache so font bytes are fetched only once per session
