@@ -1,0 +1,170 @@
+import { PDFDocument, rgb, StandardFonts } from 'pdf-lib';
+import fontkit from '@pdf-lib/fontkit';
+
+// ── Custom font paths (served from /public) ────────────
+const FONT_PATHS = {
+  regular: '/fonts/NotoSans-Regular.ttf',
+  bold: '/fonts/NotoSans-Bold.ttf',
+  italic: '/fonts/NotoSans-Italic.ttf',
+  boldItalic: '/fonts/NotoSans-BoldItalic.ttf',
+};
+
+// Module-level cache so font bytes are fetched only once per session
+const fontBytesCache = {};
+
+async function loadFontBytes(url) {
+  if (fontBytesCache[url]) return fontBytesCache[url];
+  const res = await fetch(url);
+  if (!res.ok) throw new Error(`Failed to load font: ${url}`);
+  const bytes = await res.arrayBuffer();
+  fontBytesCache[url] = bytes;
+  return bytes;
+}
+
+/**
+ * Standard font map (for ASCII-only text — smaller file, guaranteed to work)
+ */
+const STANDARD_FONT_MAP = {
+  'false-false': StandardFonts.Helvetica,
+  'true-false': StandardFonts.HelveticaBold,
+  'false-true': StandardFonts.HelveticaOblique,
+  'true-true': StandardFonts.HelveticaBoldOblique,
+};
+
+/**
+ * Check if text can be safely encoded with WinAnsi (standard fonts).
+ * Returns false if text contains characters outside the WinAnsi range.
+ */
+function canUseStandardFont(text) {
+  for (let i = 0; i < text.length; i++) {
+    const code = text.charCodeAt(i);
+    // WinAnsi covers basic latin + extended latin up to U+00FF
+    // but excludes some control characters and has gaps.
+    // Characters above U+00FF definitely need custom fonts.
+    if (code > 0x00ff) return false;
+  }
+  return true;
+}
+
+function getCustomFontPath(bold, italic) {
+  if (bold && italic) return FONT_PATHS.boldItalic;
+  if (bold) return FONT_PATHS.bold;
+  if (italic) return FONT_PATHS.italic;
+  return FONT_PATHS.regular;
+}
+
+function hexToRgb(hex) {
+  const r = parseInt(hex.slice(1, 3), 16) / 255;
+  const g = parseInt(hex.slice(3, 5), 16) / 255;
+  const b = parseInt(hex.slice(5, 7), 16) / 255;
+  return rgb(r, g, b);
+}
+
+/**
+ * Apply edits to the original PDF and return the modified PDF bytes.
+ *
+ * Strategy:
+ * - ASCII text → standard PDF fonts (Helvetica, small & reliable)
+ * - Non-ASCII text (Vietnamese, etc.) → embedded Noto Sans TTF via fontkit
+ */
+export async function exportPdf(originalBytes, pageEdits, pageDimensions) {
+  const pdfDoc = await PDFDocument.load(originalBytes, { ignoreEncryption: true });
+  pdfDoc.registerFontkit(fontkit);
+
+  const pages = pdfDoc.getPages();
+
+  // Font caches (per-document)
+  const standardFontCache = {};
+  const customFontCache = {};
+
+  async function getStandardFont(bold, italic) {
+    const key = `${!!bold}-${!!italic}`;
+    if (standardFontCache[key]) return standardFontCache[key];
+    const fontEnum = STANDARD_FONT_MAP[key];
+    const font = await pdfDoc.embedFont(fontEnum);
+    standardFontCache[key] = font;
+    return font;
+  }
+
+  async function getCustomFont(bold, italic) {
+    const key = `${!!bold}-${!!italic}`;
+    if (customFontCache[key]) return customFontCache[key];
+    const path = getCustomFontPath(bold, italic);
+    const bytes = await loadFontBytes(path);
+    const font = await pdfDoc.embedFont(bytes, { subset: true });
+    customFontCache[key] = font;
+    return font;
+  }
+
+  for (const [pageNumStr, edits] of Object.entries(pageEdits)) {
+    const pageNum = parseInt(pageNumStr);
+    const page = pages[pageNum - 1];
+    if (!page) continue;
+
+    const { width: pdfWidth, height: pdfHeight } = page.getSize();
+    const dim = pageDimensions[pageNum] || { width: pdfWidth, height: pdfHeight };
+
+    const scaleX = pdfWidth / dim.width;
+    const scaleY = pdfHeight / dim.height;
+
+    // Draw whiteout blocks first (white rectangles)
+    if (edits.whiteoutBlocks) {
+      for (const wb of edits.whiteoutBlocks) {
+        page.drawRectangle({
+          x: wb.x * scaleX,
+          y: pdfHeight - (wb.y * scaleY) - (wb.height * scaleY),
+          width: wb.width * scaleX,
+          height: wb.height * scaleY,
+          color: rgb(1, 1, 1),
+        });
+      }
+    }
+
+    // Draw text blocks
+    if (edits.textBlocks) {
+      for (const tb of edits.textBlocks) {
+        if (!tb.text.trim()) continue;
+
+        const fontSize = tb.fontSize * scaleY;
+        const x = tb.x * scaleX;
+        const baseY = pdfHeight - (tb.y * scaleY) - fontSize;
+        const color = hexToRgb(tb.color);
+
+        const lines = tb.text.split('\n');
+        for (let i = 0; i < lines.length; i++) {
+          const line = lines[i];
+          if (!line) continue;
+
+          const y = baseY - (i * fontSize * 1.2);
+
+          // Pick font: standard for ASCII, custom for Unicode
+          let font;
+          if (canUseStandardFont(line)) {
+            font = await getStandardFont(tb.bold, tb.italic);
+          } else {
+            font = await getCustomFont(tb.bold, tb.italic);
+          }
+
+          page.drawText(line, { x, y, size: fontSize, font, color });
+        }
+      }
+    }
+  }
+
+  return await pdfDoc.save({ useObjectStreams: false });
+}
+
+/**
+ * Download a Uint8Array as a file
+ */
+export function downloadBlob(bytes, filename) {
+  const blob = new Blob([bytes], { type: 'application/pdf' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = filename;
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  URL.revokeObjectURL(url);
+}
