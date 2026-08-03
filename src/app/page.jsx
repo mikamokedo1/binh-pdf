@@ -31,6 +31,38 @@ const tools = [
     path: '/split-pdf',
     color: '#ea580c',
   },
+  {
+    id: 'rotate',
+    title: 'Xoay PDF',
+    description: 'Xoay các trang PDF theo góc 90°, 180° hoặc 270° dễ dàng.',
+    icon: '🔄',
+    path: '/rotate-pdf',
+    color: '#2563eb',
+  },
+  {
+    id: 'delete',
+    title: 'Xóa trang PDF',
+    description: 'Chọn và loại bỏ các trang không cần thiết khỏi file PDF.',
+    icon: '🗑️',
+    path: '/delete-pages',
+    color: '#dc2626',
+  },
+  {
+    id: 'pdf-to-jpg',
+    title: 'PDF sang Ảnh',
+    description: 'Chuyển đổi từng trang PDF thành ảnh JPG hoặc PNG chất lượng cao.',
+    icon: '🖼️',
+    path: '/pdf-to-jpg',
+    color: '#7c3aed',
+  },
+  {
+    id: 'jpg-to-pdf',
+    title: 'Ảnh sang PDF',
+    description: 'Gộp nhiều ảnh JPG, PNG thành một file PDF hoàn chỉnh.',
+    icon: '📸',
+    path: '/jpg-to-pdf',
+    color: '#0891b2',
+  },
 ];
 
 export default function Home() {

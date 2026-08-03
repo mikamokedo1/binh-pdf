@@ -1,8 +1,10 @@
+import SplitPdfTool from '../../components/SplitPdfTool';
+
+export const metadata = {
+  title: 'Cắt PDF - Tách File PDF Thành Nhiều File Nhỏ',
+  description: 'Cắt và tách file PDF thành nhiều file nhỏ theo số trang. Miễn phí, an toàn, xử lý ngay trên trình duyệt.',
+};
+
 export default function SplitPdfPage() {
-  return (
-    <div style={{ padding: '40px', textAlign: 'center', fontFamily: 'sans-serif' }}>
-      <h1>Cắt PDF (Split PDF)</h1>
-      <p>Tính năng này đang được phát triển. Sắp ra mắt!</p>
-    </div>
-  );
+  return <SplitPdfTool />;
 }
