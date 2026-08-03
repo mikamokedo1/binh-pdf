@@ -63,6 +63,38 @@ const tools = [
     path: '/jpg-to-pdf',
     color: '#0891b2',
   },
+  {
+    id: 'watermark',
+    title: 'Đóng dấu PDF',
+    description: 'Thêm watermark chữ xuyên suốt các trang PDF để bảo vệ bản quyền.',
+    icon: '💧',
+    path: '/watermark-pdf',
+    color: '#8b5cf6',
+  },
+  {
+    id: 'compress',
+    title: 'Nén PDF',
+    description: 'Giảm dung lượng file PDF mà vẫn giữ chất lượng hiển thị.',
+    icon: '📦',
+    path: '/compress-pdf',
+    color: '#f43f5e',
+  },
+  {
+    id: 'reorder',
+    title: 'Sắp xếp trang',
+    description: 'Kéo thả để thay đổi thứ tự các trang trong file PDF.',
+    icon: '🔀',
+    path: '/reorder-pdf',
+    color: '#0d9488',
+  },
+  {
+    id: 'protect',
+    title: 'Đặt mật khẩu',
+    description: 'Mã hóa PDF bằng mật khẩu để ngăn chặn truy cập trái phép.',
+    icon: '🔒',
+    path: '/protect-pdf',
+    color: '#16a34a',
+  },
 ];
 
 export default function Home() {
