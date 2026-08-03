@@ -1,3 +1,4 @@
+"use client";
 import { useState, useRef, useCallback, useEffect } from 'react';
 import { pdfjsLib } from './pdfConfig';
 import { TOOLS, DEFAULT_TEXT_PROPS, generateId } from './constants';
@@ -11,6 +12,7 @@ import WhiteoutBlock from './components/WhiteoutBlock';
 import ExtractedTextLayer from './components/ExtractedTextLayer';
 import PropertiesPanel from './components/PropertiesPanel';
 import ToastContainer, { useToast } from './components/Toast';
+import { sharedPdfFile, setSharedPdfFile } from './store';
 
 export default function App() {
   // PDF State
@@ -104,6 +106,19 @@ export default function App() {
     },
     [addToast]
   );
+
+  // Load shared file from homepage dropzone
+  useEffect(() => {
+    if (sharedPdfFile) {
+      const file = sharedPdfFile;
+      setSharedPdfFile(null);
+      const reader = new FileReader();
+      reader.onload = (event) => {
+        handleFileLoad(new Uint8Array(event.target.result), file.name);
+      };
+      reader.readAsArrayBuffer(file);
+    }
+  }, [handleFileLoad]);
 
   // ==========================================
   // Render Current Page + Extract Text
