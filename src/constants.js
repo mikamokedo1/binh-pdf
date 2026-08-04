@@ -2,6 +2,13 @@ export const TOOLS = {
   SELECT: 'select',
   TEXT: 'text',
   WHITEOUT: 'whiteout',
+  DRAW: 'draw',
+  LINE: 'line',
+  HIGHLIGHT: 'highlight',
+  IMAGE: 'image',
+  SIGN: 'sign',
+  STAMP: 'stamp',
+  NOTE: 'note',
 };
 
 export const DEFAULT_TEXT_PROPS = {

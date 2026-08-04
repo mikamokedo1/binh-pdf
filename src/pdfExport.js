@@ -151,6 +151,64 @@ export async function exportPdf(originalBytes, pageEdits, pageDimensions) {
         }
       }
     }
+
+    // Draw freehand paths as connected line segments
+    if (edits.drawPaths) {
+      for (const path of edits.drawPaths) {
+        if (!path.points || path.points.length < 2) continue;
+        const color = hexToRgb(path.color || '#000000');
+        const thickness = (path.strokeWidth || 2) * scaleX;
+        for (let i = 0; i < path.points.length - 1; i++) {
+          const p1 = path.points[i];
+          const p2 = path.points[i + 1];
+          page.drawLine({
+            start: { x: p1.x * scaleX, y: pdfHeight - (p1.y * scaleY) },
+            end: { x: p2.x * scaleX, y: pdfHeight - (p2.y * scaleY) },
+            thickness,
+            color,
+          });
+        }
+      }
+    }
+
+    // Draw highlight blocks (semi-transparent yellow rectangles)
+    if (edits.highlightBlocks) {
+      for (const hb of edits.highlightBlocks) {
+        page.drawRectangle({
+          x: hb.x * scaleX,
+          y: pdfHeight - (hb.y * scaleY) - (hb.height * scaleY),
+          width: hb.width * scaleX,
+          height: hb.height * scaleY,
+          color: rgb(1, 1, 0), // yellow
+          opacity: 0.35,
+        });
+      }
+    }
+
+    // Draw image blocks (signatures, images, stamps)
+    if (edits.imageBlocks) {
+      for (const ib of edits.imageBlocks) {
+        try {
+          const imgDataUrl = ib.dataUrl;
+          let embeddedImage;
+          if (imgDataUrl.includes('image/png')) {
+            const imgBytes = Uint8Array.from(atob(imgDataUrl.split(',')[1]), c => c.charCodeAt(0));
+            embeddedImage = await pdfDoc.embedPng(imgBytes);
+          } else {
+            const imgBytes = Uint8Array.from(atob(imgDataUrl.split(',')[1]), c => c.charCodeAt(0));
+            embeddedImage = await pdfDoc.embedJpg(imgBytes);
+          }
+          page.drawImage(embeddedImage, {
+            x: ib.x * scaleX,
+            y: pdfHeight - (ib.y * scaleY) - (ib.height * scaleY),
+            width: ib.width * scaleX,
+            height: ib.height * scaleY,
+          });
+        } catch (err) {
+          console.error('Failed to embed image:', err);
+        }
+      }
+    }
   }
 
   return await pdfDoc.save({ useObjectStreams: false });

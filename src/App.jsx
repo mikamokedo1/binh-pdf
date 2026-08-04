@@ -12,6 +12,10 @@ import WhiteoutBlock from './components/WhiteoutBlock';
 import ExtractedTextLayer from './components/ExtractedTextLayer';
 import PropertiesPanel from './components/PropertiesPanel';
 import ToastContainer, { useToast } from './components/Toast';
+import SignatureModal from './components/SignatureModal';
+import ImageBlock from './components/ImageBlock';
+import DrawingLayer from './components/DrawingLayer';
+import HighlightBlock from './components/HighlightBlock';
 import { sharedPdfFile, setSharedPdfFile } from './store';
 
 export default function App() {
@@ -46,6 +50,28 @@ export default function App() {
   const whiteoutStartRef = useRef(null);
   const [whiteoutPreview, setWhiteoutPreview] = useState(null);
 
+  // Drawing (freehand) state
+  const [isDrawingPath, setIsDrawingPath] = useState(false);
+  const currentPathRef = useRef([]);
+  const [drawColor, setDrawColor] = useState('#000000');
+  const [drawWidth, setDrawWidth] = useState(2);
+
+  // Highlight drawing state
+  const [isDrawingHighlight, setIsDrawingHighlight] = useState(false);
+  const highlightStartRef = useRef(null);
+  const [highlightPreview, setHighlightPreview] = useState(null);
+  const [highlightColor, setHighlightColor] = useState('rgba(255, 255, 0, 0.35)');
+
+  // Signature modal
+  const [showSignModal, setShowSignModal] = useState(false);
+
+  // Image upload ref
+  const imageInputRef = useRef(null);
+
+  // Undo / Redo
+  const [undoStack, setUndoStack] = useState([]);
+  const [redoStack, setRedoStack] = useState([]);
+
   // Refs
   const mainCanvasRef = useRef(null);
   const renderTaskRef = useRef(null);
@@ -57,6 +83,9 @@ export default function App() {
   const currentEdits = pageEdits[currentPage] || {
     textBlocks: [],
     whiteoutBlocks: [],
+    drawPaths: [],
+    imageBlocks: [],
+    highlightBlocks: [],
   };
   const currentExtracted = extractedText[currentPage] || [];
   const currentConverted = convertedIds[currentPage] || new Set();
@@ -67,7 +96,14 @@ export default function App() {
         const current = prev[currentPage] || {
           textBlocks: [],
           whiteoutBlocks: [],
+          drawPaths: [],
+          imageBlocks: [],
+          highlightBlocks: [],
         };
+        // Save current state to undo stack
+        setUndoStack((us) => [...us.slice(-29), { page: currentPage, edits: current }]);
+        setRedoStack([]);
+
         const updated =
           typeof updater === 'function' ? updater(current) : updater;
         return { ...prev, [currentPage]: updated };
@@ -75,6 +111,26 @@ export default function App() {
     },
     [currentPage]
   );
+
+  const handleUndo = useCallback(() => {
+    if (undoStack.length === 0) return;
+    const last = undoStack[undoStack.length - 1];
+    const currentState = pageEdits[last.page] || { textBlocks: [], whiteoutBlocks: [], drawPaths: [], imageBlocks: [], highlightBlocks: [] };
+    setRedoStack((rs) => [...rs, { page: last.page, edits: currentState }]);
+    setPageEdits((prev) => ({ ...prev, [last.page]: last.edits }));
+    setUndoStack((us) => us.slice(0, -1));
+    addToast('Hoàn tác', 'info');
+  }, [undoStack, pageEdits, addToast]);
+
+  const handleRedo = useCallback(() => {
+    if (redoStack.length === 0) return;
+    const last = redoStack[redoStack.length - 1];
+    const currentState = pageEdits[last.page] || { textBlocks: [], whiteoutBlocks: [], drawPaths: [], imageBlocks: [], highlightBlocks: [] };
+    setUndoStack((us) => [...us, { page: last.page, edits: currentState }]);
+    setPageEdits((prev) => ({ ...prev, [last.page]: last.edits }));
+    setRedoStack((rs) => rs.slice(0, -1));
+    addToast('Làm lại', 'info');
+  }, [redoStack, pageEdits, addToast]);
 
   // ==========================================
   // Load PDF
@@ -356,6 +412,12 @@ export default function App() {
         whiteoutBlocks: prev.whiteoutBlocks.map((b) =>
           b.id === id ? { ...b, ...updates } : b
         ),
+        imageBlocks: (prev.imageBlocks || []).map((b) =>
+          b.id === id ? { ...b, ...updates } : b
+        ),
+        highlightBlocks: (prev.highlightBlocks || []).map((b) =>
+          b.id === id ? { ...b, ...updates } : b
+        ),
       }));
     },
     [setCurrentEdits]
@@ -367,10 +429,192 @@ export default function App() {
         ...prev,
         textBlocks: prev.textBlocks.filter((b) => b.id !== id),
         whiteoutBlocks: prev.whiteoutBlocks.filter((b) => b.id !== id),
+        imageBlocks: (prev.imageBlocks || []).filter((b) => b.id !== id),
+        highlightBlocks: (prev.highlightBlocks || []).filter((b) => b.id !== id),
+        drawPaths: (prev.drawPaths || []).filter((b) => b.id !== id),
       }));
       if (selectedId === id) setSelectedId(null);
     },
     [setCurrentEdits, selectedId]
+  );
+
+  // ==========================================
+  // Freehand Drawing
+  // ==========================================
+  const handleDrawMouseDown = useCallback(
+    (e) => {
+      if (activeTool !== TOOLS.DRAW) return;
+      const rect = e.currentTarget.getBoundingClientRect();
+      const dim = pageDimensions[currentPage];
+      if (!dim) return;
+      const renderScale = dim.renderScale || 1.5;
+      const x = (e.clientX - rect.left) / (renderScale * zoom);
+      const y = (e.clientY - rect.top) / (renderScale * zoom);
+      setIsDrawingPath(true);
+      currentPathRef.current = [{ x, y }];
+    },
+    [activeTool, currentPage, pageDimensions, zoom]
+  );
+
+  const handleDrawMouseMove = useCallback(
+    (e) => {
+      if (!isDrawingPath) return;
+      const rect = e.currentTarget.getBoundingClientRect();
+      const dim = pageDimensions[currentPage];
+      if (!dim) return;
+      const renderScale = dim.renderScale || 1.5;
+      const x = (e.clientX - rect.left) / (renderScale * zoom);
+      const y = (e.clientY - rect.top) / (renderScale * zoom);
+      currentPathRef.current.push({ x, y });
+      // Force re-render by updating a transient state
+      setWhiteoutPreview((p) => p); // trigger re-render
+    },
+    [isDrawingPath, currentPage, pageDimensions, zoom]
+  );
+
+  const handleDrawMouseUp = useCallback(() => {
+    if (!isDrawingPath) return;
+    const points = currentPathRef.current;
+    if (points.length > 1) {
+      const newPath = {
+        id: generateId(),
+        type: 'draw',
+        points: [...points],
+        color: drawColor,
+        strokeWidth: drawWidth,
+      };
+      setCurrentEdits((prev) => ({
+        ...prev,
+        drawPaths: [...(prev.drawPaths || []), newPath],
+      }));
+    }
+    setIsDrawingPath(false);
+    currentPathRef.current = [];
+  }, [isDrawingPath, drawColor, drawWidth, setCurrentEdits]);
+
+  // ==========================================
+  // Highlight Drawing
+  // ==========================================
+  const handleHighlightMouseDown = useCallback(
+    (e) => {
+      if (activeTool !== TOOLS.HIGHLIGHT) return;
+      const rect = e.currentTarget.getBoundingClientRect();
+      const dim = pageDimensions[currentPage];
+      if (!dim) return;
+      const renderScale = dim.renderScale || 1.5;
+      const x = (e.clientX - rect.left) / (renderScale * zoom);
+      const y = (e.clientY - rect.top) / (renderScale * zoom);
+      setIsDrawingHighlight(true);
+      highlightStartRef.current = { x, y };
+      setHighlightPreview({ x, y, width: 0, height: 0 });
+    },
+    [activeTool, currentPage, pageDimensions, zoom]
+  );
+
+  const handleHighlightMouseMove = useCallback(
+    (e) => {
+      if (!isDrawingHighlight || !highlightStartRef.current) return;
+      const rect = e.currentTarget.getBoundingClientRect();
+      const dim = pageDimensions[currentPage];
+      if (!dim) return;
+      const renderScale = dim.renderScale || 1.5;
+      const cx = (e.clientX - rect.left) / (renderScale * zoom);
+      const cy = (e.clientY - rect.top) / (renderScale * zoom);
+      const start = highlightStartRef.current;
+      setHighlightPreview({
+        x: Math.min(start.x, cx),
+        y: Math.min(start.y, cy),
+        width: Math.abs(cx - start.x),
+        height: Math.abs(cy - start.y),
+      });
+    },
+    [isDrawingHighlight, currentPage, pageDimensions, zoom]
+  );
+
+  const handleHighlightMouseUp = useCallback(() => {
+    if (!isDrawingHighlight || !highlightPreview) return;
+    if (highlightPreview.width > 3 && highlightPreview.height > 3) {
+      const block = {
+        id: generateId(),
+        type: 'highlight',
+        ...highlightPreview,
+        color: highlightColor,
+      };
+      setCurrentEdits((prev) => ({
+        ...prev,
+        highlightBlocks: [...(prev.highlightBlocks || []), block],
+      }));
+    }
+    setIsDrawingHighlight(false);
+    setHighlightPreview(null);
+    highlightStartRef.current = null;
+  }, [isDrawingHighlight, highlightPreview, highlightColor, setCurrentEdits]);
+
+  // ==========================================
+  // Signature
+  // ==========================================
+  const handleSignatureSave = useCallback(
+    (dataUrl, w, h) => {
+      const scaledW = Math.min(w * 0.5, 200);
+      const scaledH = (h / w) * scaledW;
+      const block = {
+        id: generateId(),
+        type: 'image',
+        subType: 'signature',
+        dataUrl,
+        x: 50,
+        y: 50,
+        width: scaledW,
+        height: scaledH,
+      };
+      setCurrentEdits((prev) => ({
+        ...prev,
+        imageBlocks: [...(prev.imageBlocks || []), block],
+      }));
+      setShowSignModal(false);
+      setSelectedId(block.id);
+      addToast('Đã chèn chữ ký — kéo để di chuyển', 'success');
+    },
+    [setCurrentEdits, addToast]
+  );
+
+  // ==========================================
+  // Image Insert
+  // ==========================================
+  const handleImageInsert = useCallback(
+    (e) => {
+      const file = e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = (ev) => {
+        const img = new Image();
+        img.onload = () => {
+          const maxW = 200;
+          const scaledW = Math.min(img.width, maxW);
+          const scaledH = (img.height / img.width) * scaledW;
+          const block = {
+            id: generateId(),
+            type: 'image',
+            subType: 'image',
+            dataUrl: ev.target.result,
+            x: 30,
+            y: 30,
+            width: scaledW,
+            height: scaledH,
+          };
+          setCurrentEdits((prev) => ({
+            ...prev,
+            imageBlocks: [...(prev.imageBlocks || []), block],
+          }));
+          setSelectedId(block.id);
+          addToast('Đã chèn ảnh — kéo để di chuyển', 'success');
+        };
+        img.src = ev.target.result;
+      };
+      reader.readAsDataURL(file);
+      e.target.value = '';
+    },
+    [setCurrentEdits, addToast]
   );
 
   // ==========================================
@@ -493,12 +737,26 @@ export default function App() {
       if (e.target.tagName === 'TEXTAREA' || e.target.tagName === 'INPUT')
         return;
 
-      if (e.key === 'v' || e.key === 'V') {
+      if ((e.metaKey || e.ctrlKey) && e.key === 'z') {
+        e.preventDefault();
+        if (e.shiftKey) {
+          handleRedo();
+        } else {
+          handleUndo();
+        }
+      } else if ((e.metaKey || e.ctrlKey) && e.key === 'y') {
+        e.preventDefault();
+        handleRedo();
+      } else if (e.key === 'v' || e.key === 'V') {
         setActiveTool(TOOLS.SELECT);
       } else if (e.key === 't' || e.key === 'T') {
         setActiveTool(TOOLS.TEXT);
       } else if (e.key === 'w' || e.key === 'W') {
         setActiveTool(TOOLS.WHITEOUT);
+      } else if (e.key === 'd' || e.key === 'D') {
+        setActiveTool(TOOLS.DRAW);
+      } else if (e.key === 'h' || e.key === 'H') {
+        setActiveTool(TOOLS.HIGHLIGHT);
       } else if (e.key === 'Delete' || e.key === 'Backspace') {
         if (selectedId) handleDeleteBlock(selectedId);
       } else if ((e.metaKey || e.ctrlKey) && e.key === 's') {
@@ -509,7 +767,7 @@ export default function App() {
 
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [pdfDoc, selectedId, handleDeleteBlock, handleSave]);
+  }, [pdfDoc, selectedId, handleDeleteBlock, handleSave, handleUndo, handleRedo]);
 
   // ==========================================
   // Zoom
@@ -517,6 +775,38 @@ export default function App() {
   const handleZoomIn = () => setZoom((z) => Math.min(z + 0.25, 3));
   const handleZoomOut = () => setZoom((z) => Math.max(z - 0.25, 0.25));
   const handleZoomFit = () => setZoom(1.0);
+
+  // ==========================================
+  // Create Stamp (circular red stamp)
+  // ==========================================
+  const createStampDataUrl = useCallback(() => {
+    const size = 200;
+    const canvas = document.createElement('canvas');
+    canvas.width = size;
+    canvas.height = size;
+    const ctx = canvas.getContext('2d');
+    // Draw circle border
+    ctx.beginPath();
+    ctx.arc(size / 2, size / 2, size / 2 - 8, 0, Math.PI * 2);
+    ctx.strokeStyle = '#dc2626';
+    ctx.lineWidth = 6;
+    ctx.stroke();
+    // Draw inner circle
+    ctx.beginPath();
+    ctx.arc(size / 2, size / 2, size / 2 - 16, 0, Math.PI * 2);
+    ctx.strokeStyle = '#dc2626';
+    ctx.lineWidth = 2;
+    ctx.stroke();
+    // Draw text
+    ctx.fillStyle = '#dc2626';
+    ctx.font = 'bold 22px sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText('ĐÃ DUYỆT', size / 2, size / 2 - 12);
+    ctx.font = '14px sans-serif';
+    ctx.fillText(new Date().toLocaleDateString('vi-VN'), size / 2, size / 2 + 16);
+    return canvas.toDataURL('image/png');
+  }, []);
 
   // ==========================================
   // Open another file
@@ -538,7 +828,7 @@ export default function App() {
   // Selected Block for Properties Panel
   // ==========================================
   const selectedBlock = selectedId
-    ? [...currentEdits.textBlocks, ...currentEdits.whiteoutBlocks].find(
+    ? [...currentEdits.textBlocks, ...currentEdits.whiteoutBlocks, ...(currentEdits.imageBlocks || []), ...(currentEdits.highlightBlocks || [])].find(
         (b) => b.id === selectedId
       )
     : null;
@@ -560,7 +850,7 @@ export default function App() {
 
   const totalEdits = Object.values(pageEdits).reduce(
     (acc, e) =>
-      acc + (e.textBlocks?.length || 0) + (e.whiteoutBlocks?.length || 0),
+      acc + (e.textBlocks?.length || 0) + (e.whiteoutBlocks?.length || 0) + (e.drawPaths?.length || 0) + (e.imageBlocks?.length || 0) + (e.highlightBlocks?.length || 0),
     0
   );
 
@@ -576,6 +866,18 @@ export default function App() {
         onChange={handleFileChange}
         style={{ display: 'none' }}
       />
+      <input
+        ref={imageInputRef}
+        type="file"
+        accept="image/*"
+        onChange={handleImageInsert}
+        style={{ display: 'none' }}
+      />
+
+      {/* Signature Modal */}
+      {showSignModal && (
+        <SignatureModal onSave={handleSignatureSave} onClose={() => setShowSignModal(false)} />
+      )}
 
       {/* Header */}
       <header className="header">
@@ -592,6 +894,30 @@ export default function App() {
 
         <div className="header-center">
           <div className="tool-group">
+            {/* Undo / Redo */}
+            <button
+              className="tool-btn"
+              onClick={handleUndo}
+              disabled={undoStack.length === 0}
+              data-tooltip="Hoàn tác (Ctrl+Z)"
+              id="tool-undo"
+              style={{ opacity: undoStack.length === 0 ? 0.4 : 1 }}
+            >
+              ↩
+            </button>
+            <button
+              className="tool-btn"
+              onClick={handleRedo}
+              disabled={redoStack.length === 0}
+              data-tooltip="Làm lại (Ctrl+Y)"
+              id="tool-redo"
+              style={{ opacity: redoStack.length === 0 ? 0.4 : 1 }}
+            >
+              ↪
+            </button>
+            <div className="tool-divider" />
+
+            {/* Select */}
             <button
               className={`tool-btn ${activeTool === TOOLS.SELECT ? 'active' : ''}`}
               onClick={() => setActiveTool(TOOLS.SELECT)}
@@ -601,6 +927,8 @@ export default function App() {
               ↖
             </button>
             <div className="tool-divider" />
+
+            {/* Text */}
             <button
               className={`tool-btn ${activeTool === TOOLS.TEXT ? 'active' : ''}`}
               onClick={() => setActiveTool(TOOLS.TEXT)}
@@ -610,6 +938,8 @@ export default function App() {
               T
             </button>
             <div className="tool-divider" />
+
+            {/* Whiteout */}
             <button
               className={`tool-btn ${activeTool === TOOLS.WHITEOUT ? 'active' : ''}`}
               onClick={() => setActiveTool(TOOLS.WHITEOUT)}
@@ -618,7 +948,98 @@ export default function App() {
             >
               ▬
             </button>
+            <div className="tool-divider" />
+
+            {/* Sign */}
+            <button
+              className={`tool-btn ${activeTool === TOOLS.SIGN ? 'active' : ''}`}
+              onClick={() => setShowSignModal(true)}
+              data-tooltip="Ký tên"
+              id="tool-sign"
+            >
+              ✍
+            </button>
+            <div className="tool-divider" />
+
+            {/* Draw */}
+            <button
+              className={`tool-btn ${activeTool === TOOLS.DRAW ? 'active' : ''}`}
+              onClick={() => setActiveTool(TOOLS.DRAW)}
+              data-tooltip="Vẽ tự do (D)"
+              id="tool-draw"
+            >
+              ✏
+            </button>
+            <div className="tool-divider" />
+
+            {/* Line - uses draw mode for now */}
+            <button
+              className={`tool-btn ${activeTool === TOOLS.LINE ? 'active' : ''}`}
+              onClick={() => setActiveTool(TOOLS.DRAW)}
+              data-tooltip="Đường thẳng"
+              id="tool-line"
+            >
+              ╱
+            </button>
+            <div className="tool-divider" />
+
+            {/* Highlight */}
+            <button
+              className={`tool-btn ${activeTool === TOOLS.HIGHLIGHT ? 'active' : ''}`}
+              onClick={() => setActiveTool(TOOLS.HIGHLIGHT)}
+              data-tooltip="Bôi đậm văn bản (H)"
+              id="tool-highlight"
+            >
+              <span style={{ backgroundColor: 'rgba(255,255,0,0.5)', padding: '0 3px' }}>T</span>
+            </button>
+            <div className="tool-divider" />
+
+            {/* Image */}
+            <button
+              className="tool-btn"
+              onClick={() => imageInputRef.current?.click()}
+              data-tooltip="Chèn ảnh"
+              id="tool-image"
+            >
+              🖼
+            </button>
+            <div className="tool-divider" />
+
+            {/* Stamp */}
+            <button
+              className="tool-btn"
+              onClick={() => {
+                const stampDataUrl = createStampDataUrl();
+                if (stampDataUrl) {
+                  const block = {
+                    id: generateId(),
+                    type: 'image',
+                    subType: 'stamp',
+                    dataUrl: stampDataUrl,
+                    x: 100, y: 100, width: 120, height: 120,
+                  };
+                  setCurrentEdits((prev) => ({
+                    ...prev,
+                    imageBlocks: [...(prev.imageBlocks || []), block],
+                  }));
+                  setSelectedId(block.id);
+                  addToast('Đã chèn con dấu', 'success');
+                }
+              }}
+              data-tooltip="Con dấu"
+              id="tool-stamp"
+            >
+              🔏
+            </button>
           </div>
+
+          {/* Draw options (shown when draw tool is active) */}
+          {activeTool === TOOLS.DRAW && (
+            <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginLeft: '12px' }}>
+              <input type="color" value={drawColor} onChange={(e) => setDrawColor(e.target.value)} style={{ width: '28px', height: '28px', border: 'none', cursor: 'pointer' }} title="Màu vẽ" />
+              <input type="range" min="1" max="8" value={drawWidth} onChange={(e) => setDrawWidth(Number(e.target.value))} style={{ width: '60px' }} title="Độ dày" />
+            </div>
+          )}
         </div>
 
         <div className="header-right">
@@ -676,11 +1097,24 @@ export default function App() {
               style={{
                 transform: `scale(${zoom})`,
                 transformOrigin: 'top center',
+                cursor: activeTool === TOOLS.DRAW ? 'crosshair' : activeTool === TOOLS.HIGHLIGHT ? 'text' : 'default',
               }}
               onClick={handleCanvasClick}
-              onMouseDown={handleWhiteoutMouseDown}
-              onMouseMove={handleWhiteoutMouseMove}
-              onMouseUp={handleWhiteoutMouseUp}
+              onMouseDown={(e) => {
+                handleWhiteoutMouseDown(e);
+                handleDrawMouseDown(e);
+                handleHighlightMouseDown(e);
+              }}
+              onMouseMove={(e) => {
+                handleWhiteoutMouseMove(e);
+                handleDrawMouseMove(e);
+                handleHighlightMouseMove(e);
+              }}
+              onMouseUp={() => {
+                handleWhiteoutMouseUp();
+                handleDrawMouseUp();
+                handleHighlightMouseUp();
+              }}
             >
               <canvas ref={mainCanvasRef} />
 
@@ -692,6 +1126,51 @@ export default function App() {
                 onItemClick={handleExtractedTextClick}
                 active={activeTool === TOOLS.SELECT}
               />
+
+              {/* Drawing Layer (freehand paths) */}
+              <DrawingLayer paths={currentEdits.drawPaths || []} scale={renderScale} />
+
+              {/* Live drawing preview */}
+              {isDrawingPath && currentPathRef.current.length > 0 && (
+                <svg style={{ position: 'absolute', top: 0, left: 0, width: '100%', height: '100%', pointerEvents: 'none', zIndex: 6 }}>
+                  <polyline
+                    points={currentPathRef.current.map((p) => `${p.x * renderScale},${p.y * renderScale}`).join(' ')}
+                    fill="none"
+                    stroke={drawColor}
+                    strokeWidth={drawWidth * renderScale}
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                  />
+                </svg>
+              )}
+
+              {/* Highlight blocks */}
+              {(currentEdits.highlightBlocks || []).map((block) => (
+                <HighlightBlock
+                  key={block.id}
+                  block={block}
+                  scale={renderScale}
+                  isSelected={selectedId === block.id}
+                  onSelect={setSelectedId}
+                  onDelete={handleDeleteBlock}
+                />
+              ))}
+
+              {/* Highlight Preview */}
+              {highlightPreview && (
+                <div
+                  style={{
+                    position: 'absolute',
+                    left: `${highlightPreview.x * renderScale}px`,
+                    top: `${highlightPreview.y * renderScale}px`,
+                    width: `${highlightPreview.width * renderScale}px`,
+                    height: `${highlightPreview.height * renderScale}px`,
+                    backgroundColor: 'rgba(255, 255, 0, 0.3)',
+                    border: '1px dashed #eab308',
+                    pointerEvents: 'none',
+                  }}
+                />
+              )}
 
               {/* Manual overlay layer */}
               <div
@@ -719,6 +1198,19 @@ export default function App() {
                     onUpdate={handleUpdateBlock}
                     onDelete={handleDeleteBlock}
                     onSelectionChange={handleSelectionChange}
+                  />
+                ))}
+
+                {/* Image Blocks (images, signatures, stamps) */}
+                {(currentEdits.imageBlocks || []).map((block) => (
+                  <ImageBlock
+                    key={block.id}
+                    block={block}
+                    isSelected={selectedId === block.id}
+                    scale={renderScale}
+                    onSelect={setSelectedId}
+                    onUpdate={handleUpdateBlock}
+                    onDelete={handleDeleteBlock}
                   />
                 ))}
 
