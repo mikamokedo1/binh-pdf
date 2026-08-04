@@ -18,6 +18,8 @@ import DrawingLayer from './components/DrawingLayer';
 import HighlightBlock from './components/HighlightBlock';
 import { sharedPdfFile, setSharedPdfFile } from './store';
 
+import Footer from './components/Footer';
+
 export default function App() {
   // PDF State
   const [pdfDoc, setPdfDoc] = useState(null);
@@ -1279,6 +1281,7 @@ export default function App() {
         />
       </div>
 
+      <Footer />
       <ToastContainer toasts={toasts} />
     </div>
   );
