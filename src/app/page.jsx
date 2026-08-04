@@ -1,167 +1,172 @@
 import Link from 'next/link';
 import HeroDropzone from '../components/HeroDropzone';
+import './home.css';
 
 export const metadata = {
-  title: 'Công cụ PDF Trực tuyến - Chỉnh sửa, Gộp, Cắt PDF Miễn Phí',
-  description: 'Chỉnh sửa, gộp, cắt file PDF ngay trên trình duyệt. An toàn, nhanh chóng, không cần cài đặt phần mềm. Mọi thứ chạy cục bộ trên thiết bị của bạn.',
+  title: 'BinhPDF - Công cụ PDF Trực tuyến Miễn Phí | Chỉnh sửa, Gộp, Cắt PDF',
+  description: 'Chỉnh sửa, gộp, cắt, xoay, nén file PDF ngay trên trình duyệt. An toàn 100%, không upload lên server. Miễn phí, không giới hạn.',
 };
 
 const tools = [
   {
-    id: 'edit',
-    title: 'Chỉnh sửa PDF',
-    description: 'Thêm văn bản, xóa nội dung, chèn chữ ký vào file PDF của bạn dễ dàng.',
-    icon: '✍️',
-    path: '/edit-pdf',
-    color: '#4f46e5',
+    id: 'edit', title: 'Chỉnh sửa PDF',
+    description: 'Thêm văn bản, ký tên, chèn ảnh, vẽ tự do trên file PDF.',
+    icon: '✍️', path: '/edit-pdf', color: '#4f46e5', bg: '#eef2ff',
   },
   {
-    id: 'merge',
-    title: 'Gộp PDF',
-    description: 'Kết hợp nhiều file PDF thành một tài liệu duy nhất trong vài giây.',
-    icon: '🔗',
-    path: '/merge-pdf',
-    color: '#059669',
+    id: 'merge', title: 'Gộp PDF',
+    description: 'Kết hợp nhiều file PDF thành một tài liệu duy nhất.',
+    icon: '🔗', path: '/merge-pdf', color: '#059669', bg: '#ecfdf5',
   },
   {
-    id: 'split',
-    title: 'Cắt PDF',
-    description: 'Tách một file PDF lớn thành nhiều file nhỏ hơn theo số trang.',
-    icon: '✂️',
-    path: '/split-pdf',
-    color: '#ea580c',
+    id: 'split', title: 'Cắt PDF',
+    description: 'Tách file PDF thành nhiều file nhỏ theo khoảng trang.',
+    icon: '✂️', path: '/split-pdf', color: '#ea580c', bg: '#fff7ed',
   },
   {
-    id: 'rotate',
-    title: 'Xoay PDF',
-    description: 'Xoay các trang PDF theo góc 90°, 180° hoặc 270° dễ dàng.',
-    icon: '🔄',
-    path: '/rotate-pdf',
-    color: '#2563eb',
+    id: 'rotate', title: 'Xoay PDF',
+    description: 'Xoay từng trang hoặc tất cả theo 90°, 180°, 270°.',
+    icon: '🔄', path: '/rotate-pdf', color: '#2563eb', bg: '#eff6ff',
   },
   {
-    id: 'delete',
-    title: 'Xóa trang PDF',
-    description: 'Chọn và loại bỏ các trang không cần thiết khỏi file PDF.',
-    icon: '🗑️',
-    path: '/delete-pages',
-    color: '#dc2626',
+    id: 'delete', title: 'Xóa trang PDF',
+    description: 'Chọn và loại bỏ trang không cần thiết khỏi PDF.',
+    icon: '🗑️', path: '/delete-pages', color: '#dc2626', bg: '#fef2f2',
   },
   {
-    id: 'pdf-to-jpg',
-    title: 'PDF sang Ảnh',
-    description: 'Chuyển đổi từng trang PDF thành ảnh JPG hoặc PNG chất lượng cao.',
-    icon: '🖼️',
-    path: '/pdf-to-jpg',
-    color: '#7c3aed',
+    id: 'pdf-to-jpg', title: 'PDF sang Ảnh',
+    description: 'Chuyển trang PDF thành ảnh JPG/PNG chất lượng cao.',
+    icon: '🖼️', path: '/pdf-to-jpg', color: '#7c3aed', bg: '#f5f3ff',
   },
   {
-    id: 'jpg-to-pdf',
-    title: 'Ảnh sang PDF',
-    description: 'Gộp nhiều ảnh JPG, PNG thành một file PDF hoàn chỉnh.',
-    icon: '📸',
-    path: '/jpg-to-pdf',
-    color: '#0891b2',
+    id: 'jpg-to-pdf', title: 'Ảnh sang PDF',
+    description: 'Gộp nhiều ảnh thành một file PDF hoàn chỉnh.',
+    icon: '📸', path: '/jpg-to-pdf', color: '#0891b2', bg: '#ecfeff',
   },
   {
-    id: 'watermark',
-    title: 'Đóng dấu PDF',
-    description: 'Thêm watermark chữ xuyên suốt các trang PDF để bảo vệ bản quyền.',
-    icon: '💧',
-    path: '/watermark-pdf',
-    color: '#8b5cf6',
+    id: 'watermark', title: 'Đóng dấu PDF',
+    description: 'Thêm watermark bảo vệ bản quyền trên mọi trang.',
+    icon: '💧', path: '/watermark-pdf', color: '#8b5cf6', bg: '#f5f3ff',
   },
   {
-    id: 'compress',
-    title: 'Nén PDF',
-    description: 'Giảm dung lượng file PDF mà vẫn giữ chất lượng hiển thị.',
-    icon: '📦',
-    path: '/compress-pdf',
-    color: '#f43f5e',
+    id: 'compress', title: 'Nén PDF',
+    description: 'Giảm dung lượng file mà vẫn giữ chất lượng tốt.',
+    icon: '📦', path: '/compress-pdf', color: '#f43f5e', bg: '#fff1f2',
   },
   {
-    id: 'reorder',
-    title: 'Sắp xếp trang',
-    description: 'Kéo thả để thay đổi thứ tự các trang trong file PDF.',
-    icon: '🔀',
-    path: '/reorder-pdf',
-    color: '#0d9488',
+    id: 'reorder', title: 'Sắp xếp trang',
+    description: 'Kéo thả để thay đổi thứ tự trang trong PDF.',
+    icon: '🔀', path: '/reorder-pdf', color: '#0d9488', bg: '#f0fdfa',
   },
   {
-    id: 'protect',
-    title: 'Đặt mật khẩu',
-    description: 'Mã hóa PDF bằng mật khẩu để ngăn chặn truy cập trái phép.',
-    icon: '🔒',
-    path: '/protect-pdf',
-    color: '#16a34a',
+    id: 'protect', title: 'Đặt mật khẩu',
+    description: 'Mã hóa PDF để ngăn truy cập trái phép.',
+    icon: '🔒', path: '/protect-pdf', color: '#16a34a', bg: '#f0fdf4',
   },
 ];
 
 export default function Home() {
   return (
-    <div style={{ minHeight: '100vh', backgroundColor: '#f9fafb', fontFamily: 'sans-serif' }}>
-      {/* Hero Section with Dropzone */}
-      <section style={{ backgroundColor: '#111827', color: 'white', padding: '80px 20px', textAlign: 'center' }}>
-        <div style={{ maxWidth: '800px', margin: '0 auto' }}>
-          <h1 style={{ fontSize: '3.5rem', fontWeight: '800', marginBottom: '20px', letterSpacing: '-0.02em' }}>
-            Công cụ PDF Tốt nhất
+    <div className="home-page">
+      {/* Navbar */}
+      <nav className="navbar">
+        <div className="navbar-inner">
+          <Link href="/" className="navbar-brand">
+            <div className="navbar-brand-icon">B</div>
+            BinhPDF
+          </Link>
+          <div className="navbar-links">
+            <Link href="#tools" className="navbar-link">Công cụ</Link>
+            <Link href="#features" className="navbar-link">Tính năng</Link>
+            <Link href="/edit-pdf" className="navbar-link navbar-cta">Bắt đầu miễn phí</Link>
+          </div>
+        </div>
+      </nav>
+
+      {/* Hero */}
+      <section className="hero">
+        <div className="hero-inner">
+          <div className="hero-badge">
+            <span className="hero-badge-dot" />
+            100% miễn phí · Xử lý trên trình duyệt
+          </div>
+          <h1>
+            Mọi công cụ PDF<br />bạn cần, <span>miễn phí</span>
           </h1>
-          <p style={{ fontSize: '1.25rem', color: '#9ca3af', marginBottom: '40px' }}>
-            Chỉnh sửa, gộp, cắt file PDF ngay trên trình duyệt của bạn một cách an toàn.
+          <p className="hero-subtitle">
+            Chỉnh sửa, gộp, cắt, nén và bảo vệ file PDF ngay trên trình duyệt.
+            Không cần cài đặt, không upload lên server.
           </p>
           <HeroDropzone />
+          <div className="trust-bar">
+            <div className="trust-item">
+              <span className="trust-icon">🔒</span>
+              An toàn tuyệt đối
+            </div>
+            <div className="trust-item">
+              <span className="trust-icon">⚡</span>
+              Xử lý tức thì
+            </div>
+            <div className="trust-item">
+              <span className="trust-icon">🌐</span>
+              Không cần đăng ký
+            </div>
+            <div className="trust-item">
+              <span className="trust-icon">♾️</span>
+              Không giới hạn
+            </div>
+          </div>
         </div>
       </section>
 
       {/* Tools Grid */}
-      <section style={{ padding: '80px 20px' }}>
-        <div style={{ maxWidth: '1000px', margin: '0 auto' }}>
-          <h2 style={{ fontSize: '2rem', fontWeight: '700', color: '#111827', textAlign: 'center', marginBottom: '40px' }}>
-            Tất cả các công cụ
-          </h2>
-          <div style={{
-            display: 'grid',
-            gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))',
-            gap: '24px',
-          }}>
+      <section className="tools-section" id="tools">
+        <div className="tools-inner">
+          <div className="tools-header">
+            <h2>Tất cả công cụ PDF</h2>
+            <p>11 công cụ chuyên nghiệp, hoạt động hoàn toàn trên trình duyệt của bạn.</p>
+          </div>
+          <div className="tools-grid">
             {tools.map((tool) => (
-              <Link
-                href={tool.path}
-                key={tool.id}
-                style={{
-                  display: 'block',
-                  backgroundColor: 'white',
-                  borderRadius: '16px',
-                  padding: '32px 24px',
-                  textDecoration: 'none',
-                  boxShadow: '0 4px 6px -1px rgba(0, 0, 0, 0.1)',
-                  border: '1px solid #e5e7eb',
-                }}
-              >
-                <div style={{
-                  width: '64px',
-                  height: '64px',
-                  borderRadius: '16px',
-                  backgroundColor: `${tool.color}15`,
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  fontSize: '32px',
-                  margin: '0 auto 20px auto',
-                }}>
+              <Link href={tool.path} key={tool.id} className="tool-card" style={{ '--card-color': tool.color }}>
+                <div style={{ position: 'absolute', top: 0, left: 0, right: 0, height: '3px', background: `linear-gradient(90deg, ${tool.color}, ${tool.color}88)`, opacity: 0, transition: 'opacity 0.3s' }} className="tool-card-bar" />
+                <div className="tool-card-icon" style={{ backgroundColor: tool.bg }}>
                   {tool.icon}
                 </div>
-                <h3 style={{ fontSize: '1.5rem', fontWeight: '700', color: '#1f2937', marginBottom: '12px', textAlign: 'center' }}>
-                  {tool.title}
-                </h3>
-                <p style={{ color: '#6b7280', lineHeight: '1.5', textAlign: 'center' }}>
-                  {tool.description}
-                </p>
+                <h3>{tool.title}</h3>
+                <p>{tool.description}</p>
+                <div className="tool-card-arrow" style={{ background: tool.bg, color: tool.color }}>→</div>
               </Link>
             ))}
           </div>
         </div>
       </section>
+
+      {/* Features */}
+      <section className="features-section" id="features">
+        <div className="features-inner">
+          <div className="feature-item">
+            <div className="feature-icon" style={{ background: '#fef2f2' }}>🛡️</div>
+            <h3>Bảo mật tuyệt đối</h3>
+            <p>File PDF không bao giờ rời khỏi thiết bị của bạn. Mọi thao tác xử lý đều diễn ra trên trình duyệt.</p>
+          </div>
+          <div className="feature-item">
+            <div className="feature-icon" style={{ background: '#eff6ff' }}>⚡</div>
+            <h3>Nhanh chóng</h3>
+            <p>Không cần chờ upload hay download. Xử lý tức thì ngay trên máy tính của bạn.</p>
+          </div>
+          <div className="feature-item">
+            <div className="feature-icon" style={{ background: '#f0fdf4' }}>🎯</div>
+            <h3>Dễ sử dụng</h3>
+            <p>Giao diện trực quan, chỉ cần kéo thả file và chọn công cụ. Không cần hướng dẫn.</p>
+          </div>
+        </div>
+      </section>
+
+      {/* Footer */}
+      <footer className="site-footer">
+        <p>© 2026 BinhPDF — Công cụ PDF trực tuyến miễn phí.</p>
+      </footer>
     </div>
   );
 }
