@@ -1,7 +1,9 @@
 "use client";
 import React, { useState, useRef } from 'react';
 import { PDFDocument } from 'pdf-lib';
-import Link from 'next/link';
+import Header from '../../components/Header';
+import Footer from '../../components/Footer';
+import '../home.css';
 
 export default function MergePdfPage() {
   const [files, setFiles] = useState([]);
@@ -66,16 +68,10 @@ export default function MergePdfPage() {
   };
 
   return (
-    <div style={{ minHeight: '100vh', backgroundColor: '#f9fafb', fontFamily: 'sans-serif' }}>
-      {/* Header */}
-      <header style={{ backgroundColor: 'white', padding: '16px 24px', borderBottom: '1px solid #e5e7eb', display: 'flex', alignItems: 'center' }}>
-        <Link href="/" style={{ textDecoration: 'none', color: '#4f46e5', fontWeight: '600', marginRight: '20px' }}>
-          &larr; Về trang chủ
-        </Link>
-        <h1 style={{ fontSize: '1.25rem', margin: 0, fontWeight: '700' }}>Gộp PDF</h1>
-      </header>
+    <div style={{ minHeight: '100vh', backgroundColor: '#fafbfc', fontFamily: 'sans-serif', display: 'flex', flexDirection: 'column' }}>
+      <Header />
 
-      <main style={{ maxWidth: '800px', margin: '40px auto', padding: '0 20px' }}>
+      <main style={{ maxWidth: '800px', margin: '40px auto', padding: '0 20px', flex: 1, width: '100%' }}>
         <div style={{ textAlign: 'center', marginBottom: '30px' }}>
           <h2 style={{ fontSize: '2rem', fontWeight: '800', color: '#111827', marginBottom: '10px' }}>Gộp nhiều file PDF</h2>
           <p style={{ color: '#6b7280' }}>Sắp xếp thứ tự và kết hợp các file PDF của bạn lại với nhau ngay trên trình duyệt.</p>
@@ -158,6 +154,8 @@ export default function MergePdfPage() {
           </div>
         )}
       </main>
+
+      <Footer />
     </div>
   );
 }

@@ -1,5 +1,7 @@
 import Link from 'next/link';
 import HeroDropzone from '../components/HeroDropzone';
+import Header from '../components/Header';
+import Footer from '../components/Footer';
 import './home.css';
 
 export const metadata = {
@@ -69,20 +71,7 @@ const tools = [
 export default function Home() {
   return (
     <div className="home-page">
-      {/* Navbar */}
-      <nav className="navbar">
-        <div className="navbar-inner">
-          <Link href="/" className="navbar-brand">
-            <img src="/favicon.jpg" alt="SuaPDF" className="navbar-brand-icon" style={{ width: 36, height: 36, borderRadius: 10, objectFit: 'cover' }} />
-            SuaPDF
-          </Link>
-          <div className="navbar-links">
-            <Link href="#tools" className="navbar-link">Công cụ</Link>
-            <Link href="#features" className="navbar-link">Tính năng</Link>
-            <Link href="/edit-pdf" className="navbar-link navbar-cta">Bắt đầu miễn phí</Link>
-          </div>
-        </div>
-      </nav>
+      <Header />
 
       {/* Hero */}
       <section className="hero">
@@ -164,10 +153,7 @@ export default function Home() {
         </div>
       </section>
 
-      {/* Footer */}
-      <footer className="site-footer">
-        <p>© 2026 SuaPDF.com — Sửa PDF trực tuyến miễn phí.</p>
-      </footer>
+      <Footer />
     </div>
   );
 }

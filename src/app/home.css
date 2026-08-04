@@ -436,10 +436,67 @@
 
 /* ===== FOOTER ===== */
 .site-footer {
-  padding: 40px 24px;
-  text-align: center;
-  border-top: 1px solid #f1f5f9;
+  padding: 60px 24px 30px;
+  background: #0f172a;
   color: #94a3b8;
+  font-size: 0.88rem;
+}
+
+.footer-inner {
+  max-width: 1200px;
+  margin: 0 auto;
+}
+
+.footer-grid {
+  display: grid;
+  grid-template-columns: 2fr 1fr 1fr 1fr;
+  gap: 40px;
+  margin-bottom: 40px;
+}
+
+.footer-col .navbar-brand {
+  color: white;
+}
+
+.footer-desc {
+  line-height: 1.6;
+  color: #94a3b8;
+  margin-top: 12px;
+  max-width: 320px;
+}
+
+.footer-col h4 {
+  color: white;
+  font-size: 0.95rem;
+  font-weight: 700;
+  margin-bottom: 16px;
+}
+
+.footer-col ul {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+
+.footer-col li {
+  margin-bottom: 10px;
+}
+
+.footer-col a {
+  color: #94a3b8;
+  text-decoration: none;
+  transition: color 0.2s;
+}
+
+.footer-col a:hover {
+  color: white;
+}
+
+.footer-bottom {
+  padding-top: 24px;
+  border-top: 1px solid rgba(255, 255, 255, 0.1);
+  text-align: center;
+  color: #64748b;
   font-size: 0.85rem;
 }
 
@@ -463,6 +520,11 @@
 
   .features-inner {
     grid-template-columns: 1fr;
+    gap: 24px;
+  }
+
+  .footer-grid {
+    grid-template-columns: 1fr 1fr;
     gap: 24px;
   }
 }
