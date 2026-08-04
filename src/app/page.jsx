@@ -3,8 +3,9 @@ import HeroDropzone from '../components/HeroDropzone';
 import './home.css';
 
 export const metadata = {
-  title: 'BinhPDF - Công cụ PDF Trực tuyến Miễn Phí | Chỉnh sửa, Gộp, Cắt PDF',
-  description: 'Chỉnh sửa, gộp, cắt, xoay, nén file PDF ngay trên trình duyệt. An toàn 100%, không upload lên server. Miễn phí, không giới hạn.',
+  title: 'SuaPDF.com - Sửa PDF Miễn Phí Trực Tuyến | Chỉnh sửa, Gộp, Cắt PDF',
+  description: 'Sửa PDF trực tuyến miễn phí. Chỉnh sửa, gộp, cắt, xoay, nén file PDF ngay trên trình duyệt. An toàn 100%, không upload lên server.',
+  alternates: { canonical: 'https://suapdf.com' },
 };
 
 const tools = [
@@ -72,8 +73,8 @@ export default function Home() {
       <nav className="navbar">
         <div className="navbar-inner">
           <Link href="/" className="navbar-brand">
-            <div className="navbar-brand-icon">B</div>
-            BinhPDF
+            <img src="/favicon.jpg" alt="SuaPDF" className="navbar-brand-icon" style={{ width: 36, height: 36, borderRadius: 10, objectFit: 'cover' }} />
+            SuaPDF
           </Link>
           <div className="navbar-links">
             <Link href="#tools" className="navbar-link">Công cụ</Link>
@@ -165,7 +166,7 @@ export default function Home() {
 
       {/* Footer */}
       <footer className="site-footer">
-        <p>© 2026 BinhPDF — Công cụ PDF trực tuyến miễn phí.</p>
+        <p>© 2026 SuaPDF.com — Sửa PDF trực tuyến miễn phí.</p>
       </footer>
     </div>
   );

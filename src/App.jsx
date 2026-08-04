@@ -882,10 +882,10 @@ export default function App() {
       {/* Header */}
       <header className="header">
         <div className="header-left">
-          <div className="logo">
-            <div className="logo-icon">✎</div>
-            PDF Editor
-          </div>
+          <a href="/" className="logo" style={{ textDecoration: 'none', color: 'inherit' }}>
+            <img src="/favicon.jpg" alt="SuaPDF" style={{ width: 28, height: 28, borderRadius: 6, objectFit: 'cover' }} />
+            SuaPDF
+          </a>
           <div className="header-divider" />
           <span className="file-name" title={fileName}>
             {fileName}

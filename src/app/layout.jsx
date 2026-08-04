@@ -4,8 +4,11 @@ import { Inter } from 'next/font/google'
 const inter = Inter({ subsets: ['latin'], weight: ['300', '400', '500', '600', '700', '800'] })
 
 export const metadata = {
-  title: 'Chỉnh Sửa PDF — Sửa PDF Trên Trình Duyệt',
-  description: 'Chỉnh sửa file PDF trực tiếp trên trình duyệt. Thay đổi văn bản, thêm chú thích và tải PDF đã chỉnh sửa — không cần máy chủ.',
+  title: 'SuaPDF.com — Sửa PDF Miễn Phí Trên Trình Duyệt',
+  description: 'Chỉnh sửa, gộp, cắt, nén file PDF trực tiếp trên trình duyệt. An toàn 100%, không upload lên server. Công cụ PDF trực tuyến miễn phí tốt nhất Việt Nam.',
+  icons: {
+    icon: '/favicon.jpg',
+  },
 }
 
 export default function RootLayout({ children }) {
