@@ -106,46 +106,37 @@ export default function SplitPdfTool() {
     }
   };
 
-  const cardStyle = { backgroundColor: 'white', borderRadius: '16px', padding: '24px', boxShadow: '0 1px 3px rgba(0,0,0,0.1)', border: '1px solid #e5e7eb' };
-
   return (
-    <div style={{ minHeight: '100vh', backgroundColor: '#f9fafb', fontFamily: 'sans-serif' }}>
-      <header style={{ backgroundColor: 'white', padding: '16px 24px', borderBottom: '1px solid #e5e7eb', display: 'flex', alignItems: 'center' }}>
-        <Link href="/" style={{ textDecoration: 'none', color: '#4f46e5', fontWeight: '600', marginRight: '20px' }}>&larr; Về trang chủ</Link>
-        <h1 style={{ fontSize: '1.25rem', margin: 0, fontWeight: '700' }}>Cắt PDF</h1>
-      </header>
+    <div style={{ minHeight: '100vh', backgroundColor: '#fafbfc', fontFamily: 'sans-serif', display: 'flex', flexDirection: 'column' }}>
+      <Header />
 
-      <main style={{ maxWidth: '900px', margin: '40px auto', padding: '0 20px' }}>
+      <main style={{ maxWidth: '800px', margin: '40px auto', padding: '0 20px', flex: 1, width: '100%' }}>
         <div style={{ textAlign: 'center', marginBottom: '30px' }}>
-          <h2 style={{ fontSize: '2rem', fontWeight: '800', color: '#111827', marginBottom: '10px' }}>Tách File PDF Thành Nhiều File</h2>
-          <p style={{ color: '#6b7280' }}>Chọn cách cắt và tải về các phần riêng biệt. Xử lý hoàn toàn trên trình duyệt.</p>
+          <h2 style={{ fontSize: '2rem', fontWeight: '800', color: '#111827', marginBottom: '10px' }}>Cắt & Tách File PDF</h2>
+          <p style={{ color: '#6b7280' }}>Tách các trang PDF thành nhiều file nhỏ theo khoảng trang hoặc số trang tùy chọn.</p>
         </div>
 
         {!file ? (
           <div
-            onClick={() => fileInputRef.current?.click()}
-            onDragOver={(e) => e.preventDefault()}
-            onDrop={(e) => { e.preventDefault(); loadFile(e.dataTransfer.files[0]); }}
-            style={{ border: '3px dashed #cbd5e1', borderRadius: '16px', padding: '50px 40px', textAlign: 'center', backgroundColor: 'white', cursor: 'pointer', transition: 'all 0.2s' }}
+            onClick={() => fileInputRef.current.click()}
+            style={{ border: '2px dashed #cbd5e1', borderRadius: '16px', padding: '40px', textAlign: 'center', backgroundColor: 'white', cursor: 'pointer' }}
           >
             <div style={{ fontSize: '48px', marginBottom: '16px' }}>✂️</div>
-            <h3 style={{ fontSize: '1.25rem', fontWeight: '600', margin: '0 0 8px 0' }}>Kéo thả file PDF vào đây</h3>
-            <p style={{ color: '#94a3b8', margin: '0 0 20px 0' }}>hoặc nhấn để chọn file</p>
-            <span style={{ display: 'inline-block', backgroundColor: '#ea580c', color: 'white', padding: '12px 28px', borderRadius: '9999px', fontWeight: '600' }}>Chọn File PDF</span>
-            <input ref={fileInputRef} type="file" accept="application/pdf" onChange={(e) => loadFile(e.target.files[0])} style={{ display: 'none' }} />
+            <h3 style={{ fontSize: '1.25rem', fontWeight: '600', margin: '0 0 8px 0' }}>Nhấn để chọn file PDF</h3>
+            <p style={{ color: '#94a3b8', margin: 0 }}>Chọn 1 file PDF để tiến hành cắt</p>
+            <input type="file" accept="application/pdf" ref={fileInputRef} onChange={(e) => loadFile(e.target.files[0])} style={{ display: 'none' }} />
           </div>
         ) : (
-          <div style={cardStyle}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '20px', paddingBottom: '16px', borderBottom: '1px solid #e5e7eb' }}>
+          <div style={{ backgroundColor: 'white', borderRadius: '16px', padding: '24px', boxShadow: '0 1px 3px rgba(0,0,0,0.1)' }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '20px', paddingBottom: '12px', borderBottom: '1px solid #e5e7eb' }}>
               <div>
                 <strong style={{ color: '#111827' }}>{file.name}</strong>
                 <span style={{ color: '#6b7280', marginLeft: '12px' }}>({numPages} trang)</span>
               </div>
-              <button onClick={() => { setFile(null); setFileBytes(null); setThumbnails([]); }} style={{ padding: '8px 16px', border: '1px solid #d1d5db', borderRadius: '8px', background: 'white', cursor: 'pointer' }}>Chọn file khác</button>
+              <button onClick={() => { setFile(null); setFileBytes(null); setThumbnails([]); }} style={{ padding: '6px 12px', borderRadius: '6px', border: '1px solid #d1d5db', backgroundColor: 'white', cursor: 'pointer' }}>Đổi file</button>
             </div>
 
-            {/* Thumbnails */}
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(90px, 1fr))', gap: '12px', marginBottom: '24px', maxHeight: '300px', overflowY: 'auto', padding: '8px' }}>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(80px, 1fr))', gap: '10px', maxHeight: '200px', overflowY: 'auto', marginBottom: '24px', padding: '10px', border: '1px solid #f1f5f9', borderRadius: '8px' }}>
               {thumbnails.map((thumb, i) => (
                 <div key={i} style={{ textAlign: 'center', border: '1px solid #e5e7eb', borderRadius: '8px', padding: '6px', backgroundColor: '#f8fafc' }}>
                   <img src={thumb} alt={`Trang ${i + 1}`} style={{ width: '100%', borderRadius: '4px' }} />
@@ -154,7 +145,6 @@ export default function SplitPdfTool() {
               ))}
             </div>
 
-            {/* Split Options */}
             <div style={{ marginBottom: '24px' }}>
               <h4 style={{ margin: '0 0 12px 0', color: '#111827' }}>Chế độ cắt</h4>
               <div style={{ display: 'flex', gap: '16px', marginBottom: '16px', flexWrap: 'wrap' }}>
@@ -172,8 +162,8 @@ export default function SplitPdfTool() {
 
               {splitMode === 'range' && (
                 <div>
-                  <label style={{ display: 'block', fontSize: '0.875rem', fontWeight: '600', color: '#374151', marginBottom: '6px' }}>Nhập khoảng trang (VD: 1-3, 4-6, 7-10)</label>
-                  <input type="text" value={rangeInput} onChange={(e) => setRangeInput(e.target.value)} placeholder="1-3, 4-6, 7-10" style={{ width: '100%', padding: '10px', borderRadius: '8px', border: '1px solid #d1d5db', boxSizing: 'border-box' }} />
+                  <label style={{ display: 'block', fontSize: '0.875rem', fontWeight: '600', color: '#374151', marginBottom: '6px' }}>Nhập khoảng trang (VD: 1-3, 4-6)</label>
+                  <input type="text" value={rangeInput} onChange={(e) => setRangeInput(e.target.value)} placeholder="1-3, 4-6" style={{ width: '100%', padding: '10px', borderRadius: '8px', border: '1px solid #d1d5db', boxSizing: 'border-box' }} />
                 </div>
               )}
               {splitMode === 'everyN' && (
@@ -184,7 +174,7 @@ export default function SplitPdfTool() {
               )}
               {splitMode === 'specific' && (
                 <div>
-                  <label style={{ display: 'block', fontSize: '0.875rem', fontWeight: '600', color: '#374151', marginBottom: '6px' }}>Nhập số trang cần trích xuất (VD: 1, 3, 5)</label>
+                  <label style={{ display: 'block', fontSize: '0.875rem', fontWeight: '600', color: '#374151', marginBottom: '6px' }}>Nhập số trang (VD: 1, 3, 5)</label>
                   <input type="text" value={specificInput} onChange={(e) => setSpecificInput(e.target.value)} placeholder="1, 3, 5" style={{ width: '100%', padding: '10px', borderRadius: '8px', border: '1px solid #d1d5db', boxSizing: 'border-box' }} />
                 </div>
               )}
@@ -200,6 +190,8 @@ export default function SplitPdfTool() {
           </div>
         )}
       </main>
+
+      <Footer />
     </div>
   );
 }
