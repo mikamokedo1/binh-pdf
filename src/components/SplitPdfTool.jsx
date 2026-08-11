@@ -4,6 +4,7 @@ import { useState, useRef } from 'react';
 import Link from 'next/link';
 import { PDFDocument } from 'pdf-lib';
 import { pdfjsLib } from '../pdfConfig';
+import { Scissors, Ruler, Pin } from 'lucide-react';
 
 export default function SplitPdfTool() {
   const [file, setFile] = useState(null);
@@ -121,7 +122,7 @@ export default function SplitPdfTool() {
             onClick={() => fileInputRef.current.click()}
             style={{ border: '2px dashed #cbd5e1', borderRadius: '16px', padding: '40px', textAlign: 'center', backgroundColor: 'white', cursor: 'pointer' }}
           >
-            <div style={{ fontSize: '48px', marginBottom: '16px' }}>✂️</div>
+            <div style={{ display: 'flex', justifyContent: 'center', marginBottom: '16px' }}><Scissors size={48} /></div>
             <h3 style={{ fontSize: '1.25rem', fontWeight: '600', margin: '0 0 8px 0' }}>Nhấn để chọn file PDF</h3>
             <p style={{ color: '#94a3b8', margin: 0 }}>Chọn 1 file PDF để tiến hành cắt</p>
             <input type="file" accept="application/pdf" ref={fileInputRef} onChange={(e) => loadFile(e.target.files[0])} style={{ display: 'none' }} />
@@ -149,9 +150,9 @@ export default function SplitPdfTool() {
               <h4 style={{ margin: '0 0 12px 0', color: '#111827' }}>Chế độ cắt</h4>
               <div style={{ display: 'flex', gap: '16px', marginBottom: '16px', flexWrap: 'wrap' }}>
                 {[
-                  { value: 'range', label: '📐 Theo khoảng' },
+                  { value: 'range', label: <><Ruler size={16} style={{ marginRight: 6 }} /> Theo khoảng</> },
                   { value: 'everyN', label: '📊 Mỗi N trang' },
-                  { value: 'specific', label: '📌 Trích xuất trang' },
+                  { value: 'specific', label: <><Pin size={16} style={{ marginRight: 6 }} /> Trích xuất trang</> },
                 ].map((opt) => (
                   <label key={opt.value} style={{ display: 'flex', alignItems: 'center', gap: '6px', cursor: 'pointer', padding: '10px 16px', borderRadius: '8px', border: splitMode === opt.value ? '2px solid #ea580c' : '1px solid #d1d5db', backgroundColor: splitMode === opt.value ? '#fff7ed' : 'white', fontWeight: splitMode === opt.value ? '600' : '400' }}>
                     <input type="radio" name="splitMode" checked={splitMode === opt.value} onChange={() => setSplitMode(opt.value)} style={{ display: 'none' }} />
@@ -184,8 +185,9 @@ export default function SplitPdfTool() {
               width: '100%', padding: '14px', border: 'none', borderRadius: '8px',
               background: isProcessing ? '#9ca3af' : '#ea580c', color: 'white',
               fontSize: '1.1rem', fontWeight: '700', cursor: isProcessing ? 'wait' : 'pointer',
+              display: 'flex', justifyContent: 'center', alignItems: 'center'
             }}>
-              {isProcessing ? 'Đang cắt...' : '✂️ Cắt & Tải Xuống'}
+              {isProcessing ? 'Đang cắt...' : <><Scissors size={20} style={{ marginRight: 8 }} /> Cắt & Tải Xuống</>}
             </button>
           </div>
         )}

@@ -1,4 +1,5 @@
 import { useRef, useCallback } from 'react';
+import { FileText, FolderOpen } from 'lucide-react';
 
 export default function DropZone({ onFileLoad }) {
   const fileInputRef = useRef(null);
@@ -50,7 +51,7 @@ export default function DropZone({ onFileLoad }) {
       onDrop={handleDrop}
     >
       <div className="drop-zone-inner">
-        <div className="drop-zone-icon">📄</div>
+        <div className="drop-zone-icon"><FileText size={48} /></div>
         <h1 className="drop-zone-title">Mở File PDF</h1>
         <p className="drop-zone-subtitle">
           Kéo thả file PDF vào đây để bắt đầu chỉnh sửa văn bản,<br />
@@ -60,8 +61,9 @@ export default function DropZone({ onFileLoad }) {
           className="btn btn-primary"
           onClick={() => fileInputRef.current?.click()}
           id="open-pdf-btn"
+          style={{ display: 'inline-flex', alignItems: 'center' }}
         >
-          <span>📁</span> Chọn File
+          <FolderOpen size={16} style={{ marginRight: 6 }} /> Chọn File
         </button>
         <p className="drop-zone-or">hoặc kéo & thả</p>
         <p className="drop-zone-hint">

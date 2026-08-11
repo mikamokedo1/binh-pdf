@@ -1,4 +1,5 @@
 import { useState, useRef, useCallback, useEffect } from 'react';
+import { GripVertical, X } from 'lucide-react';
 
 export default function TextBlock({
   block,
@@ -24,8 +25,8 @@ export default function TextBlock({
 
   const handleMouseDown = useCallback((e) => {
     if (e.target.classList.contains('resize-handle')) return;
-    if (e.target.tagName === 'TEXTAREA') return;
     e.stopPropagation();
+    e.preventDefault();
     onSelect(block.id);
     setIsDragging(true);
     dragStart.current = {
@@ -96,6 +97,15 @@ export default function TextBlock({
     onSelect(block.id);
   };
 
+  // Auto-focus textarea for newly created text blocks
+  useEffect(() => {
+    if (block.autoFocus && textRef.current) {
+      textRef.current.focus();
+      // Clear the flag so it doesn't re-focus on every render
+      onUpdate(block.id, { autoFocus: false });
+    }
+  }, [block.autoFocus, block.id, onUpdate]);
+
   const handleTextChange = (e) => {
     onUpdate(block.id, { text: e.target.value });
     // Auto-resize height
@@ -125,16 +135,24 @@ export default function TextBlock({
     <div
       className={`text-block ${isSelected ? 'selected' : ''}`}
       style={style}
-      onMouseDown={handleMouseDown}
       onClick={handleClick}
     >
       <div className="text-block-inner">
+        {/* Drag handle — visible when selected */}
+        <div
+          className="drag-handle"
+          onMouseDown={handleMouseDown}
+          title="Kéo để di chuyển"
+        >
+          <span className="drag-dots"><GripVertical size={14} /></span>
+        </div>
         <textarea
           ref={textRef}
           className="text-block-content"
           value={block.text}
           onChange={handleTextChange}
           style={textStyle}
+          placeholder="Nhập văn bản..."
           spellCheck={false}
           onMouseDown={(e) => e.stopPropagation()}
           onMouseUp={reportSelection}
@@ -146,7 +164,7 @@ export default function TextBlock({
           onClick={(e) => { e.stopPropagation(); onDelete(block.id); }}
           data-tooltip="Xoá"
         >
-          ✕
+          <X size={14} />
         </button>
         <div
           className="resize-handle"

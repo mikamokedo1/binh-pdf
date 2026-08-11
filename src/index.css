@@ -142,6 +142,7 @@ body {
   flex-shrink: 0;
   z-index: 100;
   backdrop-filter: blur(12px);
+  overflow: visible;
 }
 
 .header-left {
@@ -464,6 +465,10 @@ body {
   cursor: crosshair;
 }
 
+.text-overlay-layer.selecting {
+  pointer-events: auto;
+}
+
 /* ============================================
    Extracted Text Layer (click-to-edit existing text)
    ============================================ */
@@ -590,43 +595,128 @@ body {
   display: block;
 }
 
-/* ============================================
-   Whiteout blocks
-   ============================================ */
-.whiteout-block {
+/* Drag handle */
+.text-block .drag-handle {
   position: absolute;
-  background: white;
+  top: -20px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 40px;
+  height: 16px;
+  background: var(--accent-primary);
+  border-radius: 4px 4px 0 0;
   cursor: move;
-  pointer-events: auto;
-}
-
-.whiteout-block.selected {
-  outline: 2px dashed var(--accent-primary);
-  outline-offset: 1px;
-}
-
-.whiteout-block .delete-btn {
-  position: absolute;
-  top: -12px;
-  right: -12px;
-  width: 22px;
-  height: 22px;
-  border-radius: var(--radius-full);
-  background: var(--danger);
-  color: white;
-  border: none;
-  cursor: pointer;
   display: none;
   align-items: center;
   justify-content: center;
-  font-size: 11px;
-  box-shadow: var(--shadow-sm);
+  z-index: 10;
+  user-select: none;
+}
+
+.text-block.selected .drag-handle {
+  display: flex;
+}
+
+.text-block .drag-handle:hover {
+  background: var(--accent-secondary, #6d5cff);
+}
+
+.drag-dots {
+  font-size: 10px;
+  color: white;
+  letter-spacing: 2px;
+  line-height: 1;
+}
+
+/* ============================================
+   Whiteout blocks
+   ============================================ */
+
+/* Pending = lớp mặt nạ xóa (nhìn thấy, điều chỉnh được) */
+.whiteout-block.pending {
+  position: absolute;
+  background: rgba(239, 68, 68, 0.12);
+  border: 2px dashed rgba(239, 68, 68, 0.45);
+  cursor: move;
+  pointer-events: auto;
+  transition: border-color 0.15s ease;
+}
+
+.whiteout-block.pending:hover {
+  border-color: rgba(239, 68, 68, 0.7);
+}
+
+.whiteout-block.pending.selected {
+  border: 2px solid var(--accent-primary);
+  background: rgba(124, 106, 255, 0.1);
+}
+
+/* Confirmed = xóa trắng vĩnh viễn, hoàn toàn vô hình */
+.whiteout-block.confirmed {
+  position: absolute;
+  background: white;
+  pointer-events: none;
+}
+
+/* Action buttons (✓ xác nhận / ✕ hủy) */
+.whiteout-actions {
+  position: absolute;
+  top: -34px;
+  right: 0;
+  display: flex;
+  gap: 4px;
   z-index: 10;
 }
 
-.whiteout-block.selected .delete-btn {
+.whiteout-action-btn {
+  width: 26px;
+  height: 26px;
+  border-radius: var(--radius-full);
+  border: none;
+  cursor: pointer;
   display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 13px;
+  font-weight: 700;
+  box-shadow: var(--shadow-sm);
+  transition: transform 0.1s ease, box-shadow 0.1s ease;
 }
+
+.whiteout-action-btn:hover {
+  transform: scale(1.15);
+  box-shadow: var(--shadow-md);
+}
+
+.whiteout-action-btn.confirm {
+  background: #22c55e;
+  color: white;
+}
+
+.whiteout-action-btn.cancel {
+  background: var(--danger);
+  color: white;
+}
+
+/* Resize handle (góc phải dưới) */
+.whiteout-resize-handle {
+  position: absolute;
+  bottom: -5px;
+  right: -5px;
+  width: 12px;
+  height: 12px;
+  background: var(--accent-primary);
+  border: 2px solid white;
+  border-radius: 2px;
+  cursor: nwse-resize;
+  z-index: 10;
+  transition: transform 0.1s ease;
+}
+
+.whiteout-resize-handle:hover {
+  transform: scale(1.3);
+}
+
 
 /* ============================================
    Bottom Bar (Zoom & Page Info)
@@ -938,10 +1028,10 @@ body {
 [data-tooltip]::after {
   content: attr(data-tooltip);
   position: absolute;
-  bottom: calc(100% + 8px);
+  top: calc(100% + 8px);
   left: 50%;
   transform: translateX(-50%);
-  padding: 4px 10px;
+  padding: 6px 12px;
   background: var(--bg-elevated);
   color: var(--text-primary);
   font-size: 11px;
@@ -952,7 +1042,7 @@ body {
   opacity: 0;
   transition: opacity var(--transition-fast);
   box-shadow: var(--shadow-md);
-  z-index: 200;
+  z-index: 9999;
 }
 
 [data-tooltip]:hover::after {

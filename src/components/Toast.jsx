@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react';
+import { Check, X, Info } from 'lucide-react';
 
 let toastId = 0;
 
@@ -20,10 +21,10 @@ export default function ToastContainer({ toasts }) {
   return (
     <div className="toast-container">
       {toasts.map((t) => (
-        <div key={t.id} className={`toast ${t.type}`}>
-          {t.type === 'success' && '✓ '}
-          {t.type === 'error' && '✗ '}
-          {t.type === 'info' && 'ℹ '}
+        <div key={t.id} className={`toast ${t.type}`} style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+          {t.type === 'success' && <Check size={16} />}
+          {t.type === 'error' && <X size={16} />}
+          {t.type === 'info' && <Info size={16} />}
           {t.message}
         </div>
       ))}

@@ -2,6 +2,7 @@
 
 import { useState, useRef } from 'react';
 import Link from 'next/link';
+import { ImageIcon, ArrowUp, ArrowDown, Download } from 'lucide-react';
 import { PDFDocument, PageSizes } from 'pdf-lib';
 
 export default function JpgToPdfTool() {
@@ -165,7 +166,7 @@ export default function JpgToPdfTool() {
             transition: 'all 0.2s', marginBottom: '24px',
           }}
         >
-          <div style={{ fontSize: '48px', marginBottom: '16px' }}>🖼️</div>
+          <div style={{ marginBottom: '16px', display: 'flex', justifyContent: 'center' }}><ImageIcon size={48} /></div>
           <h3 style={{ fontSize: '1.25rem', fontWeight: '600', margin: '0 0 8px 0' }}>Kéo thả ảnh vào đây</h3>
           <p style={{ color: '#94a3b8', margin: '0 0 20px 0' }}>hoặc nhấn để chọn file (JPG, PNG, WEBP)</p>
           <span style={{ display: 'inline-block', backgroundColor: '#4f46e5', color: 'white', padding: '12px 28px', borderRadius: '9999px', fontWeight: '600' }}>Chọn Ảnh</span>
@@ -214,8 +215,8 @@ export default function JpgToPdfTool() {
                   <div style={{ padding: '10px', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
                     <span style={{ fontSize: '0.8rem', color: '#6b7280', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', flex: 1 }}>{i + 1}. {img.name}</span>
                     <div style={{ display: 'flex', gap: '4px', marginLeft: '8px' }}>
-                      <button onClick={() => moveImage(i, 'up')} disabled={i === 0} style={{ padding: '4px 6px', border: '1px solid #d1d5db', borderRadius: '4px', background: 'white', cursor: i === 0 ? 'not-allowed' : 'pointer', fontSize: '12px' }}>⬆</button>
-                      <button onClick={() => moveImage(i, 'down')} disabled={i === images.length - 1} style={{ padding: '4px 6px', border: '1px solid #d1d5db', borderRadius: '4px', background: 'white', cursor: i === images.length - 1 ? 'not-allowed' : 'pointer', fontSize: '12px' }}>⬇</button>
+                      <button onClick={() => moveImage(i, 'up')} disabled={i === 0} style={{ padding: '4px 6px', border: '1px solid #d1d5db', borderRadius: '4px', background: 'white', cursor: i === 0 ? 'not-allowed' : 'pointer', fontSize: '12px', display: 'flex', alignItems: 'center', justifyContent: 'center' }}><ArrowUp size={14} /></button>
+                      <button onClick={() => moveImage(i, 'down')} disabled={i === images.length - 1} style={{ padding: '4px 6px', border: '1px solid #d1d5db', borderRadius: '4px', background: 'white', cursor: i === images.length - 1 ? 'not-allowed' : 'pointer', fontSize: '12px', display: 'flex', alignItems: 'center', justifyContent: 'center' }}><ArrowDown size={14} /></button>
                       <button onClick={() => removeImage(img.id)} style={{ padding: '4px 6px', border: 'none', borderRadius: '4px', background: '#fee2e2', color: '#ef4444', cursor: 'pointer', fontSize: '12px' }}>✕</button>
                     </div>
                   </div>
@@ -230,8 +231,9 @@ export default function JpgToPdfTool() {
                 padding: '14px 32px', border: 'none', borderRadius: '8px',
                 background: isProcessing ? '#9ca3af' : '#4f46e5', color: 'white',
                 fontSize: '1.1rem', fontWeight: '700', cursor: isProcessing ? 'wait' : 'pointer',
+                display: 'flex', alignItems: 'center', justifyContent: 'center'
               }}>
-                {isProcessing ? 'Đang tạo PDF...' : '📥 Tải PDF'}
+                {isProcessing ? 'Đang tạo PDF...' : <><Download size={16} style={{ marginRight: 6 }} /> Tải PDF</>}
               </button>
             </div>
           </div>

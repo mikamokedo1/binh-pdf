@@ -2,6 +2,7 @@
 import { useRef, useState, useCallback } from 'react';
 import { useRouter } from 'next/navigation';
 import { setSharedPdfFile } from '../store';
+import { FileText, Upload } from 'lucide-react';
 
 export default function HeroDropzone() {
   const router = useRouter();
@@ -15,7 +16,7 @@ export default function HeroDropzone() {
       setSharedPdfFile(file);
       // Small timeout to display smooth loading animation before page transition
       setTimeout(() => {
-        router.push('/edit-pdf');
+        router.push('/edit-pdf/editor');
       }, 400);
     } else {
       alert('Vui lòng chọn file PDF.');
@@ -59,14 +60,11 @@ export default function HeroDropzone() {
         </div>
       ) : (
         <>
-          <div className="dropzone-icon">📄</div>
+          <div className="dropzone-icon"><FileText size={48} /></div>
           <div className="dropzone-title">Kéo thả file PDF vào đây</div>
           <div className="dropzone-sub">hoặc nhấn để chọn từ máy tính</div>
           <div className="dropzone-btn">
-            <svg width="16" height="16" viewBox="0 0 16 16" fill="none">
-              <path d="M8 1v10M4 5l4-4 4 4" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"/>
-              <path d="M2 12v2h12v-2" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"/>
-            </svg>
+            <Upload size={16} />
             Chọn File PDF
           </div>
         </>

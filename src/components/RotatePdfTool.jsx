@@ -5,6 +5,7 @@ import { PDFDocument, degrees } from 'pdf-lib';
 import { pdfjsLib } from '../pdfConfig';
 import Header from './Header';
 import Footer from './Footer';
+import { RotateCw, FileText, Save } from 'lucide-react';
 
 export default function RotatePdfTool() {
   const [file, setFile] = useState(null);
@@ -96,7 +97,7 @@ export default function RotatePdfTool() {
       <Header />
 
       <main style={{ maxWidth: '1200px', margin: '40px auto', padding: '0 20px', flex: 1, width: '100%' }}>
-        <h1 style={{ textAlign: 'center', marginBottom: '2rem', color: '#111827', fontWeight: '800' }}>🔄 Xoay File PDF</h1>
+        <h1 style={{ textAlign: 'center', marginBottom: '2rem', color: '#111827', fontWeight: '800', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '8px' }}><RotateCw size={32} /> Xoay File PDF</h1>
         
         {!file ? (
           <div 
@@ -131,7 +132,7 @@ export default function RotatePdfTool() {
               style={{ display: 'none' }} 
               onChange={handleFileChange}
             />
-            <div style={{ fontSize: '3rem', marginBottom: '1rem' }}>📄</div>
+            <div style={{ display: 'flex', justifyContent: 'center', marginBottom: '1rem' }}><FileText size={48} /></div>
             <h2 style={{ color: '#475569', fontSize: '1.25rem', fontWeight: '600' }}>Kéo thả file PDF vào đây hoặc Nhấp để chọn file</h2>
           </div>
         ) : (
@@ -141,14 +142,14 @@ export default function RotatePdfTool() {
                 <strong>{file.name}</strong> ({numPages} trang)
               </div>
               <div style={{ display: 'flex', gap: '0.5rem' }}>
-                <button onClick={() => handleRotateAll(90)} style={actionBtnStyle}>🔄 Xoay tất cả sang Phải</button>
-                <button onClick={() => handleRotateAll(-90)} style={actionBtnStyle}>🔄 Xoay tất cả sang Trái</button>
+                <button onClick={() => handleRotateAll(90)} style={{...actionBtnStyle, display: 'flex', alignItems: 'center', gap: '6px'}}><RotateCw size={16} /> Xoay tất cả sang Phải</button>
+                <button onClick={() => handleRotateAll(-90)} style={{...actionBtnStyle, display: 'flex', alignItems: 'center', gap: '6px'}}><RotateCw size={16} style={{transform: 'scaleX(-1)'}} /> Xoay tất cả sang Trái</button>
                 <button 
                   onClick={handleSaveAndDownload} 
                   disabled={isProcessing}
-                  style={{ ...actionBtnStyle, backgroundColor: '#ef4444', color: 'white', border: 'none', fontWeight: '700' }}
+                  style={{ ...actionBtnStyle, backgroundColor: '#ef4444', color: 'white', border: 'none', fontWeight: '700', display: 'flex', alignItems: 'center' }}
                 >
-                  {isProcessing ? 'Đang lưu...' : '💾 Lưu & Tải PDF'}
+                  {isProcessing ? 'Đang lưu...' : <><Save size={16} style={{ marginRight: 6 }} /> Lưu & Tải PDF</>}
                 </button>
               </div>
             </div>

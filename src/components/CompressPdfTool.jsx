@@ -2,6 +2,7 @@
 
 import { useState, useRef } from 'react';
 import Link from 'next/link';
+import { ArrowLeft, Package, Download } from 'lucide-react';
 import { PDFDocument } from 'pdf-lib';
 import { pdfjsLib } from '../pdfConfig';
 
@@ -96,7 +97,7 @@ export default function CompressPdfTool() {
   return (
     <div style={{ minHeight: '100vh', backgroundColor: '#f9fafb', fontFamily: 'sans-serif' }}>
       <header style={{ backgroundColor: 'white', padding: '16px 24px', borderBottom: '1px solid #e5e7eb', display: 'flex', alignItems: 'center' }}>
-        <Link href="/" style={{ textDecoration: 'none', color: '#4f46e5', fontWeight: '600', marginRight: '20px' }}>&larr; Về trang chủ</Link>
+        <Link href="/" style={{ textDecoration: 'none', color: '#4f46e5', fontWeight: '600', marginRight: '20px', display: 'flex', alignItems: 'center' }}><ArrowLeft size={16} style={{ marginRight: 4, display: 'inline' }} /> Về trang chủ</Link>
         <h1 style={{ fontSize: '1.25rem', margin: 0, fontWeight: '700' }}>Nén PDF</h1>
       </header>
 
@@ -109,7 +110,7 @@ export default function CompressPdfTool() {
         {!file ? (
           <div onClick={() => fileInputRef.current?.click()} onDragOver={(e) => e.preventDefault()} onDrop={(e) => { e.preventDefault(); loadFile(e.dataTransfer.files[0]); }}
             style={{ border: '3px dashed #cbd5e1', borderRadius: '16px', padding: '50px 40px', textAlign: 'center', backgroundColor: 'white', cursor: 'pointer' }}>
-            <div style={{ fontSize: '48px', marginBottom: '16px' }}>📦</div>
+            <div style={{ marginBottom: '16px', display: 'flex', justifyContent: 'center' }}><Package size={48} /></div>
             <h3 style={{ fontSize: '1.25rem', fontWeight: '600', margin: '0 0 8px 0' }}>Kéo thả file PDF vào đây</h3>
             <p style={{ color: '#94a3b8', margin: '0 0 20px 0' }}>hoặc nhấn để chọn file</p>
             <span style={{ display: 'inline-block', backgroundColor: '#dc2626', color: 'white', padding: '12px 28px', borderRadius: '9999px', fontWeight: '600' }}>Chọn File PDF</span>
@@ -147,12 +148,12 @@ export default function CompressPdfTool() {
             )}
 
             <div style={{ display: 'flex', gap: '12px' }}>
-              <button onClick={handleCompress} disabled={isProcessing} style={{ flex: 1, padding: '14px', border: 'none', borderRadius: '8px', background: isProcessing ? '#9ca3af' : '#dc2626', color: 'white', fontSize: '1.1rem', fontWeight: '700', cursor: isProcessing ? 'wait' : 'pointer' }}>
-                {isProcessing ? 'Đang nén...' : '📦 Nén PDF'}
+              <button onClick={handleCompress} disabled={isProcessing} style={{ flex: 1, padding: '14px', border: 'none', borderRadius: '8px', background: isProcessing ? '#9ca3af' : '#dc2626', color: 'white', fontSize: '1.1rem', fontWeight: '700', cursor: isProcessing ? 'wait' : 'pointer', display: 'flex', justifyContent: 'center', alignItems: 'center' }}>
+                {isProcessing ? 'Đang nén...' : <><Package size={16} style={{ marginRight: 6 }} /> Nén PDF</>}
               </button>
               {downloadUrl && (
-                <button onClick={handleDownload} style={{ flex: 1, padding: '14px', border: 'none', borderRadius: '8px', background: '#16a34a', color: 'white', fontSize: '1.1rem', fontWeight: '700', cursor: 'pointer' }}>
-                  📥 Tải Xuống
+                <button onClick={handleDownload} style={{ flex: 1, padding: '14px', border: 'none', borderRadius: '8px', background: '#16a34a', color: 'white', fontSize: '1.1rem', fontWeight: '700', cursor: 'pointer', display: 'flex', justifyContent: 'center', alignItems: 'center' }}>
+                  <><Download size={16} style={{ marginRight: 6 }} /> Tải Xuống</>
                 </button>
               )}
             </div>

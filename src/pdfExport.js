@@ -109,9 +109,9 @@ export async function exportPdf(originalBytes, pageEdits, pageDimensions) {
     const scaleX = pdfWidth / dim.width;
     const scaleY = pdfHeight / dim.height;
 
-    // Draw whiteout blocks first (white rectangles)
+    // Draw whiteout blocks first (white rectangles) — only confirmed ones
     if (edits.whiteoutBlocks) {
-      for (const wb of edits.whiteoutBlocks) {
+      for (const wb of edits.whiteoutBlocks.filter(b => b.confirmed !== false)) {
         page.drawRectangle({
           x: wb.x * scaleX,
           y: pdfHeight - (wb.y * scaleY) - (wb.height * scaleY),

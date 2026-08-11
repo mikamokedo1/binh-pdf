@@ -2,6 +2,7 @@
 
 import { useState, useRef } from 'react';
 import Link from 'next/link';
+import { ImageIcon, FileText, Download } from 'lucide-react';
 import { pdfjsLib } from '../pdfConfig';
 
 export default function PdfToJpgTool() {
@@ -116,7 +117,7 @@ export default function PdfToJpgTool() {
           ⬅ Quay lại Trang chủ
         </Link>
       </div>
-      <h1 style={{ textAlign: 'center', marginBottom: '2rem', color: '#333' }}>🖼️ PDF sang Ảnh</h1>
+      <h1 style={{ textAlign: 'center', marginBottom: '2rem', color: '#333', display: 'flex', justifyContent: 'center', alignItems: 'center', gap: '8px' }}><ImageIcon size={32} /> PDF sang Ảnh</h1>
       
       {!file ? (
         <div 
@@ -151,7 +152,7 @@ export default function PdfToJpgTool() {
             style={{ display: 'none' }} 
             onChange={handleFileChange}
           />
-          <div style={{ fontSize: '3rem', marginBottom: '1rem' }}>📄</div>
+          <div style={{ marginBottom: '1rem', display: 'flex', justifyContent: 'center' }}><FileText size={48} /></div>
           <h2 style={{ color: '#555' }}>Kéo thả file PDF vào đây hoặc Nhấp để chọn file</h2>
         </div>
       ) : (
@@ -206,10 +207,11 @@ export default function PdfToJpgTool() {
                     borderRadius: '4px',
                     fontSize: '1.1rem',
                     cursor: (isProcessing || selectedPages.size === 0) ? 'not-allowed' : 'pointer',
-                    opacity: (isProcessing || selectedPages.size === 0) ? 0.7 : 1
+                    opacity: (isProcessing || selectedPages.size === 0) ? 0.7 : 1,
+                    display: 'flex', alignItems: 'center', justifyContent: 'center'
                   }}
                 >
-                  {isProcessing ? 'Đang xử lý...' : '⬇ Tải xuống các ảnh'}
+                  {isProcessing ? 'Đang xử lý...' : <><Download size={16} style={{ marginRight: 6 }} /> Tải xuống các ảnh</>}
                 </button>
               </div>
             </div>

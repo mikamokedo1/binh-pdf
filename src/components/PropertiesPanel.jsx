@@ -1,4 +1,5 @@
 import { FONT_OPTIONS } from '../constants';
+import { Scissors } from 'lucide-react';
 
 export default function PropertiesPanel({
   selectedBlock,
@@ -139,7 +140,7 @@ export default function PropertiesPanel({
                 borderRadius: '6px',
                 border: '1px solid rgba(124, 106, 255, 0.15)',
               }}>
-                ✂ Định dạng sẽ chỉ áp dụng cho phần đã chọn
+                <Scissors size={14} style={{ marginRight: 4 }} /> Định dạng sẽ chỉ áp dụng cho phần đã chọn
               </div>
             )}
 

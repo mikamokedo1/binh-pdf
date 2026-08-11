@@ -2,6 +2,7 @@
 
 import { useState, useRef } from 'react';
 import Link from 'next/link';
+import { Trash2, FileText, X } from 'lucide-react';
 import { PDFDocument } from 'pdf-lib';
 import { pdfjsLib } from '../pdfConfig';
 
@@ -110,7 +111,7 @@ export default function DeletePagesTool() {
           ⬅ Quay lại Trang chủ
         </Link>
       </div>
-      <h1 style={{ textAlign: 'center', marginBottom: '2rem', color: '#333' }}>🗑️ Xóa Trang PDF</h1>
+      <h1 style={{ textAlign: 'center', marginBottom: '2rem', color: '#333', display: 'flex', justifyContent: 'center', alignItems: 'center', gap: '8px' }}><Trash2 size={32} /> Xóa Trang PDF</h1>
       
       {!file ? (
         <div 
@@ -145,7 +146,7 @@ export default function DeletePagesTool() {
             style={{ display: 'none' }} 
             onChange={handleFileChange}
           />
-          <div style={{ fontSize: '3rem', marginBottom: '1rem' }}>📄</div>
+          <div style={{ marginBottom: '1rem', display: 'flex', justifyContent: 'center' }}><FileText size={48} /></div>
           <h2 style={{ color: '#555' }}>Kéo thả file PDF vào đây hoặc Nhấp để chọn file</h2>
         </div>
       ) : (
@@ -172,7 +173,7 @@ export default function DeletePagesTool() {
                   opacity: (isProcessing || selectedPages.size === 0) ? 0.5 : 1
                 }}
               >
-                {isProcessing ? 'Đang xử lý...' : '🗑️ Xóa & Tải xuống'}
+                {isProcessing ? 'Đang xử lý...' : <span style={{ display: 'flex', alignItems: 'center', gap: '8px' }}><Trash2 size={16} /> Xóa & Tải xuống</span>}
               </button>
             </div>
           </div>
@@ -214,9 +215,11 @@ export default function DeletePagesTool() {
                       top: '50%',
                       left: '50%',
                       transform: 'translate(-50%, -50%)',
-                      fontSize: '3rem'
+                      display: 'flex',
+                      justifyContent: 'center',
+                      alignItems: 'center'
                     }}>
-                      ❌
+                      <X size={48} color="#d32f2f" />
                     </div>
                   )}
                   <div style={{ marginTop: '0.5rem', fontWeight: isSelected ? 'bold' : 'normal', color: isSelected ? '#d32f2f' : 'inherit' }}>

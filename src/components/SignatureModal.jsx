@@ -1,4 +1,5 @@
 import { useRef, useState, useCallback } from 'react';
+import { PenTool } from 'lucide-react';
 
 export default function SignatureModal({ onSave, onClose }) {
   const canvasRef = useRef(null);
@@ -95,7 +96,7 @@ export default function SignatureModal({ onSave, onClose }) {
   return (
     <div style={modalStyle} onClick={onClose}>
       <div style={boxStyle} onClick={(e) => e.stopPropagation()}>
-        <h3 style={{ margin: '0 0 16px 0', fontSize: '1.25rem' }}>✍️ Ký tên</h3>
+        <h3 style={{ margin: '0 0 16px 0', fontSize: '1.25rem', display: 'flex', alignItems: 'center' }}><PenTool size={24} style={{ marginRight: 8 }} /> Ký tên</h3>
         <div style={{ marginBottom: '12px', display: 'flex', gap: '12px', alignItems: 'center' }}>
           <label style={{ fontSize: '0.85rem', fontWeight: '600' }}>Màu:</label>
           <input type="color" value={penColor} onChange={(e) => setPenColor(e.target.value)} style={{ width: '32px', height: '32px', border: 'none', cursor: 'pointer' }} />

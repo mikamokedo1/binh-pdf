@@ -4,6 +4,7 @@ import { useState, useRef } from 'react';
 import Link from 'next/link';
 import { PDFDocument, rgb, StandardFonts } from 'pdf-lib';
 import { pdfjsLib } from '../pdfConfig';
+import { ArrowLeft, Droplets, Pin, Grid3X3, Download } from 'lucide-react';
 
 export default function WatermarkPdfTool() {
   const [file, setFile] = useState(null);
@@ -113,7 +114,7 @@ export default function WatermarkPdfTool() {
   return (
     <div style={{ minHeight: '100vh', backgroundColor: '#f9fafb', fontFamily: 'sans-serif' }}>
       <header style={{ backgroundColor: 'white', padding: '16px 24px', borderBottom: '1px solid #e5e7eb', display: 'flex', alignItems: 'center' }}>
-        <Link href="/" style={{ textDecoration: 'none', color: '#4f46e5', fontWeight: '600', marginRight: '20px' }}>&larr; Về trang chủ</Link>
+        <Link href="/" style={{ textDecoration: 'none', color: '#4f46e5', fontWeight: '600', marginRight: '20px', display: 'flex', alignItems: 'center' }}><ArrowLeft size={16} style={{ marginRight: 4, display: 'inline' }} /> Về trang chủ</Link>
         <h1 style={{ fontSize: '1.25rem', margin: 0, fontWeight: '700' }}>Đóng Dấu PDF</h1>
       </header>
 
@@ -126,7 +127,7 @@ export default function WatermarkPdfTool() {
         {!file ? (
           <div onClick={() => fileInputRef.current?.click()} onDragOver={(e) => e.preventDefault()} onDrop={(e) => { e.preventDefault(); loadFile(e.dataTransfer.files[0]); }}
             style={{ border: '3px dashed #cbd5e1', borderRadius: '16px', padding: '50px 40px', textAlign: 'center', backgroundColor: 'white', cursor: 'pointer' }}>
-            <div style={{ fontSize: '48px', marginBottom: '16px' }}>💧</div>
+            <div style={{ display: 'flex', justifyContent: 'center', marginBottom: '16px' }}><Droplets size={48} /></div>
             <h3 style={{ fontSize: '1.25rem', fontWeight: '600', margin: '0 0 8px 0' }}>Kéo thả file PDF vào đây</h3>
             <p style={{ color: '#94a3b8', margin: '0 0 20px 0' }}>hoặc nhấn để chọn file</p>
             <span style={{ display: 'inline-block', backgroundColor: '#7c3aed', color: 'white', padding: '12px 28px', borderRadius: '9999px', fontWeight: '600' }}>Chọn File PDF</span>
@@ -168,7 +169,7 @@ export default function WatermarkPdfTool() {
               <div style={{ marginBottom: '20px' }}>
                 <label style={labelStyle}>Vị trí</label>
                 <div style={{ display: 'flex', gap: '12px' }}>
-                  {[{ v: 'center', l: '📌 Chính giữa' }, { v: 'tile', l: '🔲 Lặp lại' }].map((opt) => (
+                  {[{ v: 'center', l: <><Pin size={16} style={{ marginRight: 6 }} /> Chính giữa</> }, { v: 'tile', l: <><Grid3X3 size={16} style={{ marginRight: 6 }} /> Lặp lại</> }].map((opt) => (
                     <label key={opt.v} style={{ flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '6px', cursor: 'pointer', padding: '10px', borderRadius: '8px', border: position === opt.v ? '2px solid #7c3aed' : '1px solid #d1d5db', backgroundColor: position === opt.v ? '#f5f3ff' : 'white', fontWeight: position === opt.v ? '600' : '400' }}>
                       <input type="radio" name="pos" checked={position === opt.v} onChange={() => setPosition(opt.v)} style={{ display: 'none' }} />
                       {opt.l}
@@ -177,8 +178,8 @@ export default function WatermarkPdfTool() {
                 </div>
               </div>
 
-              <button onClick={handleApply} disabled={isProcessing} style={{ width: '100%', padding: '14px', border: 'none', borderRadius: '8px', background: isProcessing ? '#9ca3af' : '#7c3aed', color: 'white', fontSize: '1.1rem', fontWeight: '700', cursor: isProcessing ? 'wait' : 'pointer' }}>
-                {isProcessing ? 'Đang xử lý...' : '💧 Thêm Watermark & Tải Xuống'}
+              <button onClick={handleApply} disabled={isProcessing} style={{ width: '100%', padding: '14px', border: 'none', borderRadius: '8px', background: isProcessing ? '#9ca3af' : '#7c3aed', color: 'white', fontSize: '1.1rem', fontWeight: '700', cursor: isProcessing ? 'wait' : 'pointer', display: 'flex', justifyContent: 'center', alignItems: 'center' }}>
+                {isProcessing ? 'Đang xử lý...' : <><Download size={20} style={{ marginRight: 8 }} /> Thêm Watermark & Tải Xuống</>}
               </button>
             </div>
 

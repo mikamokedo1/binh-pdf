@@ -2,6 +2,7 @@
 
 import { useState, useRef } from 'react';
 import Link from 'next/link';
+import { Lock, FileText, KeyRound, EyeOff, Eye, XCircle, AlertTriangle } from 'lucide-react';
 import { PDFDocument } from 'pdf-lib';
 
 export default function ProtectPdfTool() {
@@ -83,7 +84,7 @@ export default function ProtectPdfTool() {
         {!file ? (
           <div onClick={() => fileInputRef.current?.click()} onDragOver={(e) => e.preventDefault()} onDrop={(e) => { e.preventDefault(); loadFile(e.dataTransfer.files[0]); }}
             style={{ border: '3px dashed #cbd5e1', borderRadius: '16px', padding: '50px 40px', textAlign: 'center', backgroundColor: 'white', cursor: 'pointer' }}>
-            <div style={{ fontSize: '48px', marginBottom: '16px' }}>🔒</div>
+            <div style={{ marginBottom: '16px', display: 'flex', justifyContent: 'center' }}><Lock size={48} /></div>
             <h3 style={{ fontSize: '1.25rem', fontWeight: '600', margin: '0 0 8px 0' }}>Kéo thả file PDF vào đây</h3>
             <p style={{ color: '#94a3b8', margin: '0 0 20px 0' }}>hoặc nhấn để chọn file</p>
             <span style={{ display: 'inline-block', backgroundColor: '#059669', color: 'white', padding: '12px 28px', borderRadius: '9999px', fontWeight: '600' }}>Chọn File PDF</span>
@@ -93,27 +94,27 @@ export default function ProtectPdfTool() {
           <div style={cardStyle}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '24px', paddingBottom: '16px', borderBottom: '1px solid #e5e7eb' }}>
               <div>
-                <span style={{ fontSize: '24px', marginRight: '10px' }}>📄</span>
+                <span style={{ fontSize: '24px', marginRight: '10px', display: 'inline-flex', alignItems: 'center' }}><FileText size={24} /></span>
                 <strong style={{ color: '#111827' }}>{file.name}</strong>
               </div>
               <button onClick={() => { setFile(null); setFileBytes(null); setPassword(''); setConfirmPassword(''); }} style={{ padding: '8px 16px', border: '1px solid #d1d5db', borderRadius: '8px', background: 'white', cursor: 'pointer' }}>Đổi file</button>
             </div>
 
             <div style={{ marginBottom: '16px' }}>
-              <label style={labelStyle}>🔑 Mật khẩu mở file</label>
+              <label style={{ ...labelStyle, display: 'flex', alignItems: 'center' }}><KeyRound size={16} style={{ marginRight: 6 }} /> Mật khẩu mở file</label>
               <div style={{ position: 'relative' }}>
                 <input type={showPassword ? 'text' : 'password'} value={password} onChange={(e) => setPassword(e.target.value)} style={inputStyle} placeholder="Nhập mật khẩu..." />
-                <button onClick={() => setShowPassword(!showPassword)} style={{ position: 'absolute', right: '10px', top: '50%', transform: 'translateY(-50%)', background: 'none', border: 'none', cursor: 'pointer', fontSize: '18px' }}>
-                  {showPassword ? '🙈' : '👁️'}
+                <button onClick={() => setShowPassword(!showPassword)} style={{ position: 'absolute', right: '10px', top: '50%', transform: 'translateY(-50%)', background: 'none', border: 'none', cursor: 'pointer', fontSize: '18px', display: 'flex', alignItems: 'center' }}>
+                  {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
                 </button>
               </div>
             </div>
 
             <div style={{ marginBottom: '20px' }}>
-              <label style={labelStyle}>🔑 Xác nhận mật khẩu</label>
+              <label style={{ ...labelStyle, display: 'flex', alignItems: 'center' }}><KeyRound size={16} style={{ marginRight: 6 }} /> Xác nhận mật khẩu</label>
               <input type={showPassword ? 'text' : 'password'} value={confirmPassword} onChange={(e) => setConfirmPassword(e.target.value)} style={{ ...inputStyle, borderColor: confirmPassword && confirmPassword !== password ? '#ef4444' : '#d1d5db' }} placeholder="Nhập lại mật khẩu..." />
               {confirmPassword && confirmPassword !== password && (
-                <p style={{ color: '#ef4444', fontSize: '0.85rem', margin: '6px 0 0 0' }}>❌ Mật khẩu không khớp</p>
+                <p style={{ color: '#ef4444', fontSize: '0.85rem', margin: '6px 0 0 0', display: 'flex', alignItems: 'center' }}><XCircle size={16} style={{ marginRight: 4 }} /> Mật khẩu không khớp</p>
               )}
             </div>
 
@@ -130,8 +131,8 @@ export default function ProtectPdfTool() {
               )}
             </div>
 
-            <div style={{ backgroundColor: '#fffbeb', border: '1px solid #fcd34d', borderRadius: '8px', padding: '12px 16px', marginBottom: '20px', fontSize: '0.9rem', color: '#92400e' }}>
-              ⚠️ Vui lòng ghi nhớ mật khẩu. Nếu quên mật khẩu, bạn sẽ không thể mở file!
+            <div style={{ backgroundColor: '#fffbeb', border: '1px solid #fcd34d', borderRadius: '8px', padding: '12px 16px', marginBottom: '20px', fontSize: '0.9rem', color: '#92400e', display: 'flex', alignItems: 'center' }}>
+              <AlertTriangle size={16} style={{ marginRight: 4 }} /> Vui lòng ghi nhớ mật khẩu. Nếu quên mật khẩu, bạn sẽ không thể mở file!
             </div>
 
             <button onClick={handleProtect} disabled={isProcessing || !password || password !== confirmPassword} style={{
@@ -140,7 +141,7 @@ export default function ProtectPdfTool() {
               color: 'white', fontSize: '1.1rem', fontWeight: '700',
               cursor: (isProcessing || !password || password !== confirmPassword) ? 'not-allowed' : 'pointer',
             }}>
-              {isProcessing ? 'Đang mã hóa...' : '🔒 Đặt Mật Khẩu & Tải Xuống'}
+              {isProcessing ? 'Đang mã hóa...' : <span style={{ display: 'flex', alignItems: 'center', justifyContent: 'center' }}><Lock size={16} style={{ marginRight: 8 }} /> Đặt Mật Khẩu & Tải Xuống</span>}
             </button>
           </div>
         )}

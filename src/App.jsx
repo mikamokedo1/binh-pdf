@@ -5,7 +5,7 @@ import { TOOLS, DEFAULT_TEXT_PROPS, generateId } from './constants';
 import { exportPdf, downloadBlob } from './pdfExport';
 import { extractTextItems } from './textExtraction';
 import { measureTextWidth } from './measureText';
-import DropZone from './components/DropZone';
+import FileDropzone from './components/FileDropzone';
 import PageThumbnail from './components/PageThumbnail';
 import TextBlock from './components/TextBlock';
 import WhiteoutBlock from './components/WhiteoutBlock';
@@ -17,6 +17,7 @@ import ImageBlock from './components/ImageBlock';
 import DrawingLayer from './components/DrawingLayer';
 import HighlightBlock from './components/HighlightBlock';
 import { sharedPdfFile, setSharedPdfFile } from './store';
+import { Undo2, Redo2, MousePointer2, Type, Eraser, PenTool, Pencil, Minus as LineIcon, Highlighter, ImageIcon, FolderOpen, Save, ZoomOut, ZoomIn } from 'lucide-react';
 
 import Footer from './components/Footer';
 
@@ -51,12 +52,21 @@ export default function App() {
   const [isDrawingWhiteout, setIsDrawingWhiteout] = useState(false);
   const whiteoutStartRef = useRef(null);
   const [whiteoutPreview, setWhiteoutPreview] = useState(null);
+  const whiteoutPreviewRef = useRef(null);
+  // Keep ref in sync with state
+  whiteoutPreviewRef.current = whiteoutPreview;
 
   // Drawing (freehand) state
   const [isDrawingPath, setIsDrawingPath] = useState(false);
   const currentPathRef = useRef([]);
   const [drawColor, setDrawColor] = useState('#000000');
   const [drawWidth, setDrawWidth] = useState(2);
+  const [drawTick, setDrawTick] = useState(0);
+
+  // Line drawing state
+  const [isDrawingLine, setIsDrawingLine] = useState(false);
+  const lineStartRef = useRef(null);
+  const [linePreview, setLinePreview] = useState(null);
 
   // Highlight drawing state
   const [isDrawingHighlight, setIsDrawingHighlight] = useState(false);
@@ -70,9 +80,12 @@ export default function App() {
   // Image upload ref
   const imageInputRef = useRef(null);
 
-  // Undo / Redo
-  const [undoStack, setUndoStack] = useState([]);
-  const [redoStack, setRedoStack] = useState([]);
+  // Undo / Redo — use refs for stacks to avoid stale closures
+  const undoStackRef = useRef([]);
+  const redoStackRef = useRef([]);
+  const [undoLen, setUndoLen] = useState(0); // just for UI reactivity
+  const undoTimerRef = useRef(null);
+  const pendingUndoRef = useRef(null);
 
   // Refs
   const mainCanvasRef = useRef(null);
@@ -92,6 +105,31 @@ export default function App() {
   const currentExtracted = extractedText[currentPage] || [];
   const currentConverted = convertedIds[currentPage] || new Set();
 
+  // Reusable: remove unconfirmed whiteout blocks
+  const clearUnconfirmedWhiteouts = useCallback(() => {
+    setPageEdits((prev) => {
+      const edits = prev[currentPage];
+      if (!edits) return prev;
+      const hasUnconfirmed = edits.whiteoutBlocks.some((b) => !b.confirmed);
+      if (!hasUnconfirmed) return prev;
+      return {
+        ...prev,
+        [currentPage]: {
+          ...edits,
+          whiteoutBlocks: edits.whiteoutBlocks.filter((b) => b.confirmed),
+        },
+      };
+    });
+    setSelectedId(null);
+  }, [currentPage]);
+
+  // Auto-remove unconfirmed whiteout blocks when switching away from whiteout/select tool
+  useEffect(() => {
+    if (activeTool !== TOOLS.WHITEOUT && activeTool !== TOOLS.SELECT) {
+      clearUnconfirmedWhiteouts();
+    }
+  }, [activeTool, clearUnconfirmedWhiteouts]);
+
   const setCurrentEdits = useCallback(
     (updater) => {
       setPageEdits((prev) => {
@@ -102,9 +140,22 @@ export default function App() {
           imageBlocks: [],
           highlightBlocks: [],
         };
-        // Save current state to undo stack
-        setUndoStack((us) => [...us.slice(-29), { page: currentPage, edits: current }]);
-        setRedoStack([]);
+
+        // Debounced undo: only save the FIRST state before a batch of rapid changes
+        if (!pendingUndoRef.current) {
+          pendingUndoRef.current = { page: currentPage, edits: JSON.parse(JSON.stringify(current)) };
+        }
+
+        // Reset the timer on each change
+        if (undoTimerRef.current) clearTimeout(undoTimerRef.current);
+        undoTimerRef.current = setTimeout(() => {
+          if (pendingUndoRef.current) {
+            undoStackRef.current = [...undoStackRef.current.slice(-29), pendingUndoRef.current];
+            redoStackRef.current = [];
+            pendingUndoRef.current = null;
+            setUndoLen(undoStackRef.current.length);
+          }
+        }, 300);
 
         const updated =
           typeof updater === 'function' ? updater(current) : updater;
@@ -115,24 +166,47 @@ export default function App() {
   );
 
   const handleUndo = useCallback(() => {
-    if (undoStack.length === 0) return;
-    const last = undoStack[undoStack.length - 1];
-    const currentState = pageEdits[last.page] || { textBlocks: [], whiteoutBlocks: [], drawPaths: [], imageBlocks: [], highlightBlocks: [] };
-    setRedoStack((rs) => [...rs, { page: last.page, edits: currentState }]);
-    setPageEdits((prev) => ({ ...prev, [last.page]: last.edits }));
-    setUndoStack((us) => us.slice(0, -1));
+    // Flush pending
+    if (undoTimerRef.current) {
+      clearTimeout(undoTimerRef.current);
+      undoTimerRef.current = null;
+    }
+    if (pendingUndoRef.current) {
+      undoStackRef.current = [...undoStackRef.current.slice(-29), pendingUndoRef.current];
+      redoStackRef.current = [];
+      pendingUndoRef.current = null;
+    }
+
+    if (undoStackRef.current.length === 0) return;
+
+    const last = undoStackRef.current[undoStackRef.current.length - 1];
+    undoStackRef.current = undoStackRef.current.slice(0, -1);
+
+    setPageEdits((prev) => {
+      const currentState = prev[last.page] || { textBlocks: [], whiteoutBlocks: [], drawPaths: [], imageBlocks: [], highlightBlocks: [] };
+      redoStackRef.current = [...redoStackRef.current, { page: last.page, edits: JSON.parse(JSON.stringify(currentState)) }];
+      return { ...prev, [last.page]: last.edits };
+    });
+
+    setUndoLen(undoStackRef.current.length);
     addToast('Hoàn tác', 'info');
-  }, [undoStack, pageEdits, addToast]);
+  }, [addToast]);
 
   const handleRedo = useCallback(() => {
-    if (redoStack.length === 0) return;
-    const last = redoStack[redoStack.length - 1];
-    const currentState = pageEdits[last.page] || { textBlocks: [], whiteoutBlocks: [], drawPaths: [], imageBlocks: [], highlightBlocks: [] };
-    setUndoStack((us) => [...us, { page: last.page, edits: currentState }]);
-    setPageEdits((prev) => ({ ...prev, [last.page]: last.edits }));
-    setRedoStack((rs) => rs.slice(0, -1));
+    if (redoStackRef.current.length === 0) return;
+
+    const last = redoStackRef.current[redoStackRef.current.length - 1];
+    redoStackRef.current = redoStackRef.current.slice(0, -1);
+
+    setPageEdits((prev) => {
+      const currentState = prev[last.page] || { textBlocks: [], whiteoutBlocks: [], drawPaths: [], imageBlocks: [], highlightBlocks: [] };
+      undoStackRef.current = [...undoStackRef.current, { page: last.page, edits: JSON.parse(JSON.stringify(currentState)) }];
+      return { ...prev, [last.page]: last.edits };
+    });
+
+    setUndoLen(undoStackRef.current.length);
     addToast('Làm lại', 'info');
-  }, [redoStack, pageEdits, addToast]);
+  }, [addToast]);
 
   // ==========================================
   // Load PDF
@@ -253,6 +327,7 @@ export default function App() {
       const whiteout = {
         id: generateId(),
         type: 'whiteout',
+        confirmed: true,
         x: item.x - padding,
         y: item.y - padding,
         width: item.width + padding * 2,
@@ -295,11 +370,20 @@ export default function App() {
     [currentPage, setCurrentEdits, addToast]
   );
 
+  // Skip click event right after whiteout/draw creation
+  const skipNextClickRef = useRef(false);
+
   // ==========================================
   // Canvas Click (add text / deselect)
   // ==========================================
   const handleCanvasClick = useCallback(
     (e) => {
+      // Skip if we just finished drawing a whiteout
+      if (skipNextClickRef.current) {
+        skipNextClickRef.current = false;
+        return;
+      }
+
       const rect = e.currentTarget.getBoundingClientRect();
       const dim = pageDimensions[currentPage];
       if (!dim) return;
@@ -317,7 +401,8 @@ export default function App() {
           y,
           width: 150,
           height: 24,
-          text: 'Văn bản mới',
+          text: '',
+          autoFocus: true,
           ...DEFAULT_TEXT_PROPS,
         };
         setCurrentEdits((prev) => ({
@@ -336,11 +421,15 @@ export default function App() {
   // ==========================================
   // Whiteout Drawing
   // ==========================================
+  const wrapperRef = useRef(null);
+
   const handleWhiteoutMouseDown = useCallback(
     (e) => {
       if (activeTool !== TOOLS.WHITEOUT) return;
 
-      const rect = e.currentTarget.getBoundingClientRect();
+      const wrapper = wrapperRef.current;
+      if (!wrapper) return;
+      const rect = wrapper.getBoundingClientRect();
       const dim = pageDimensions[currentPage];
       if (!dim) return;
 
@@ -356,11 +445,14 @@ export default function App() {
     [activeTool, currentPage, pageDimensions, zoom]
   );
 
-  const handleWhiteoutMouseMove = useCallback(
-    (e) => {
-      if (!isDrawingWhiteout || !whiteoutStartRef.current) return;
+  // Window-level listeners for whiteout move/up (avoids pointer-events blocking)
+  useEffect(() => {
+    if (!isDrawingWhiteout) return;
 
-      const rect = e.currentTarget.getBoundingClientRect();
+    const handleMove = (e) => {
+      const wrapper = wrapperRef.current;
+      if (!wrapper || !whiteoutStartRef.current) return;
+      const rect = wrapper.getBoundingClientRect();
       const dim = pageDimensions[currentPage];
       if (!dim) return;
 
@@ -376,30 +468,39 @@ export default function App() {
         width: Math.abs(currentX - start.x),
         height: Math.abs(currentY - start.y),
       });
-    },
-    [isDrawingWhiteout, currentPage, pageDimensions, zoom]
-  );
+    };
 
-  const handleWhiteoutMouseUp = useCallback(() => {
-    if (!isDrawingWhiteout || !whiteoutPreview) return;
+    const handleUp = () => {
+      const preview = whiteoutPreviewRef.current;
+      setIsDrawingWhiteout(false);
+      setWhiteoutPreview(null);
+      whiteoutStartRef.current = null;
 
-    if (whiteoutPreview.width > 5 && whiteoutPreview.height > 5) {
-      const newBlock = {
-        id: generateId(),
-        type: 'whiteout',
-        ...whiteoutPreview,
-      };
-      setCurrentEdits((prev) => ({
-        ...prev,
-        whiteoutBlocks: [...prev.whiteoutBlocks, newBlock],
-      }));
-      setSelectedId(newBlock.id);
-    }
+      if (preview && preview.width > 5 && preview.height > 5) {
+        const newBlock = {
+          id: generateId(),
+          type: 'whiteout',
+          confirmed: false,
+          ...preview,
+        };
+        setCurrentEdits((prev) => ({
+          ...prev,
+          whiteoutBlocks: [...prev.whiteoutBlocks, newBlock],
+        }));
+        setSelectedId(newBlock.id);
+        setActiveTool(TOOLS.SELECT);
+        // Ngăn click event tiếp theo clear selectedId
+        skipNextClickRef.current = true;
+      }
+    };
 
-    setIsDrawingWhiteout(false);
-    setWhiteoutPreview(null);
-    whiteoutStartRef.current = null;
-  }, [isDrawingWhiteout, whiteoutPreview, setCurrentEdits]);
+    window.addEventListener('mousemove', handleMove);
+    window.addEventListener('mouseup', handleUp);
+    return () => {
+      window.removeEventListener('mousemove', handleMove);
+      window.removeEventListener('mouseup', handleUp);
+    };
+  }, [isDrawingWhiteout, currentPage, pageDimensions, zoom, setCurrentEdits]);
 
   // ==========================================
   // Block Updates & Deletes
@@ -440,6 +541,65 @@ export default function App() {
     [setCurrentEdits, selectedId]
   );
 
+  // Partial erase: remove points near the eraser position, split remaining into sub-paths
+  const ERASER_RADIUS = 8; // in PDF units
+  const handleEraseAt = useCallback(
+    (pdfX, pdfY) => {
+      setCurrentEdits((prev) => {
+        const oldPaths = prev.drawPaths || [];
+        let changed = false;
+        const newPaths = [];
+
+        for (const path of oldPaths) {
+          // Check if any point is within eraser radius
+          const hasHit = path.points.some((p) => {
+            const dx = p.x - pdfX;
+            const dy = p.y - pdfY;
+            return dx * dx + dy * dy <= ERASER_RADIUS * ERASER_RADIUS;
+          });
+
+          if (!hasHit) {
+            newPaths.push(path);
+            continue;
+          }
+
+          changed = true;
+          // Split path into segments, removing erased points
+          let segment = [];
+          for (const p of path.points) {
+            const dx = p.x - pdfX;
+            const dy = p.y - pdfY;
+            if (dx * dx + dy * dy <= ERASER_RADIUS * ERASER_RADIUS) {
+              // Point is within eraser — end current segment
+              if (segment.length > 1) {
+                newPaths.push({
+                  ...path,
+                  id: generateId(),
+                  points: [...segment],
+                });
+              }
+              segment = [];
+            } else {
+              segment.push(p);
+            }
+          }
+          // Push remaining segment
+          if (segment.length > 1) {
+            newPaths.push({
+              ...path,
+              id: generateId(),
+              points: [...segment],
+            });
+          }
+        }
+
+        if (!changed) return prev;
+        return { ...prev, drawPaths: newPaths };
+      });
+    },
+    [setCurrentEdits]
+  );
+
   // ==========================================
   // Freehand Drawing
   // ==========================================
@@ -468,8 +628,8 @@ export default function App() {
       const x = (e.clientX - rect.left) / (renderScale * zoom);
       const y = (e.clientY - rect.top) / (renderScale * zoom);
       currentPathRef.current.push({ x, y });
-      // Force re-render by updating a transient state
-      setWhiteoutPreview((p) => p); // trigger re-render
+      // Force re-render to show live preview
+      setDrawTick((t) => t + 1);
     },
     [isDrawingPath, currentPage, pageDimensions, zoom]
   );
@@ -493,6 +653,61 @@ export default function App() {
     setIsDrawingPath(false);
     currentPathRef.current = [];
   }, [isDrawingPath, drawColor, drawWidth, setCurrentEdits]);
+
+  // ==========================================
+  // Line Drawing
+  // ==========================================
+  const handleLineMouseDown = useCallback(
+    (e) => {
+      if (activeTool !== TOOLS.LINE) return;
+      const rect = e.currentTarget.getBoundingClientRect();
+      const dim = pageDimensions[currentPage];
+      if (!dim) return;
+      const renderScale = dim.renderScale || 1.5;
+      const x = (e.clientX - rect.left) / (renderScale * zoom);
+      const y = (e.clientY - rect.top) / (renderScale * zoom);
+      setIsDrawingLine(true);
+      lineStartRef.current = { x, y };
+      setLinePreview({ x1: x, y1: y, x2: x, y2: y });
+    },
+    [activeTool, currentPage, pageDimensions, zoom]
+  );
+
+  const handleLineMouseMove = useCallback(
+    (e) => {
+      if (!isDrawingLine || !lineStartRef.current) return;
+      const rect = e.currentTarget.getBoundingClientRect();
+      const dim = pageDimensions[currentPage];
+      if (!dim) return;
+      const renderScale = dim.renderScale || 1.5;
+      const x = (e.clientX - rect.left) / (renderScale * zoom);
+      const y = (e.clientY - rect.top) / (renderScale * zoom);
+      setLinePreview({ x1: lineStartRef.current.x, y1: lineStartRef.current.y, x2: x, y2: y });
+    },
+    [isDrawingLine, currentPage, pageDimensions, zoom]
+  );
+
+  const handleLineMouseUp = useCallback(() => {
+    if (!isDrawingLine || !lineStartRef.current) return;
+    const start = lineStartRef.current;
+    const end = linePreview;
+    if (end && (Math.abs(end.x2 - start.x) > 2 || Math.abs(end.y2 - start.y) > 2)) {
+      const newPath = {
+        id: generateId(),
+        type: 'draw',
+        points: [{ x: start.x, y: start.y }, { x: end.x2, y: end.y2 }],
+        color: drawColor,
+        strokeWidth: drawWidth,
+      };
+      setCurrentEdits((prev) => ({
+        ...prev,
+        drawPaths: [...(prev.drawPaths || []), newPath],
+      }));
+    }
+    setIsDrawingLine(false);
+    lineStartRef.current = null;
+    setLinePreview(null);
+  }, [isDrawingLine, linePreview, drawColor, drawWidth, setCurrentEdits]);
 
   // ==========================================
   // Highlight Drawing
@@ -575,6 +790,7 @@ export default function App() {
       }));
       setShowSignModal(false);
       setSelectedId(block.id);
+      setActiveTool(TOOLS.SELECT);
       addToast('Đã chèn chữ ký — kéo để di chuyển', 'success');
     },
     [setCurrentEdits, addToast]
@@ -609,6 +825,7 @@ export default function App() {
             imageBlocks: [...(prev.imageBlocks || []), block],
           }));
           setSelectedId(block.id);
+          setActiveTool(TOOLS.SELECT);
           addToast('Đã chèn ảnh — kéo để di chuyển', 'success');
         };
         img.src = ev.target.result;
@@ -733,23 +950,40 @@ export default function App() {
   // ==========================================
   // Keyboard Shortcuts
   // ==========================================
+  const currentEditsRef = useRef(currentEdits);
+  currentEditsRef.current = currentEdits;
+
   useEffect(() => {
     const handleKeyDown = (e) => {
       if (!pdfDoc) return;
-      if (e.target.tagName === 'TEXTAREA' || e.target.tagName === 'INPUT')
-        return;
 
+      // Skip shortcuts when user is typing in form fields or contentEditable areas
+      const tag = e.target.tagName;
+      const isEditing = tag === 'TEXTAREA' || tag === 'INPUT' ||
+        e.target.isContentEditable ||
+        e.target.closest('[contenteditable="true"]');
+
+      // Always allow Ctrl/Cmd shortcuts (undo, redo, save)
       if ((e.metaKey || e.ctrlKey) && e.key === 'z') {
         e.preventDefault();
-        if (e.shiftKey) {
-          handleRedo();
-        } else {
-          handleUndo();
-        }
-      } else if ((e.metaKey || e.ctrlKey) && e.key === 'y') {
+        if (e.shiftKey) { handleRedo(); } else { handleUndo(); }
+        return;
+      }
+      if ((e.metaKey || e.ctrlKey) && e.key === 'y') {
         e.preventDefault();
         handleRedo();
-      } else if (e.key === 'v' || e.key === 'V') {
+        return;
+      }
+      if ((e.metaKey || e.ctrlKey) && e.key === 's') {
+        e.preventDefault();
+        handleSave();
+        return;
+      }
+
+      // Block single-key shortcuts when user is editing text
+      if (isEditing) return;
+
+      if (e.key === 'v' || e.key === 'V') {
         setActiveTool(TOOLS.SELECT);
       } else if (e.key === 't' || e.key === 'T') {
         setActiveTool(TOOLS.TEXT);
@@ -760,16 +994,33 @@ export default function App() {
       } else if (e.key === 'h' || e.key === 'H') {
         setActiveTool(TOOLS.HIGHLIGHT);
       } else if (e.key === 'Delete' || e.key === 'Backspace') {
-        if (selectedId) handleDeleteBlock(selectedId);
-      } else if ((e.metaKey || e.ctrlKey) && e.key === 's') {
-        e.preventDefault();
-        handleSave();
+        if (selectedId) {
+          const edits = currentEditsRef.current;
+          const pendingWhiteout = edits.whiteoutBlocks.find(
+            (b) => b.id === selectedId && !b.confirmed
+          );
+          if (pendingWhiteout) {
+            handleUpdateBlock(selectedId, { confirmed: true });
+          } else {
+            handleDeleteBlock(selectedId);
+          }
+        }
+      } else if (e.key === 'Enter') {
+        if (selectedId) {
+          const edits = currentEditsRef.current;
+          const pendingWhiteout = edits.whiteoutBlocks.find(
+            (b) => b.id === selectedId && !b.confirmed
+          );
+          if (pendingWhiteout) {
+            handleUpdateBlock(selectedId, { confirmed: true });
+          }
+        }
       }
     };
 
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [pdfDoc, selectedId, handleDeleteBlock, handleSave, handleUndo, handleRedo]);
+  }, [pdfDoc, selectedId, handleDeleteBlock, handleUpdateBlock, handleSave, handleUndo, handleRedo]);
 
   // ==========================================
   // Zoom
@@ -841,7 +1092,7 @@ export default function App() {
   if (!pdfDoc) {
     return (
       <div className="app">
-        <DropZone onFileLoad={handleFileLoad} />
+        <FileDropzone variant="editor" onFileLoad={handleFileLoad} />
         <ToastContainer toasts={toasts} />
       </div>
     );
@@ -900,22 +1151,22 @@ export default function App() {
             <button
               className="tool-btn"
               onClick={handleUndo}
-              disabled={undoStack.length === 0}
+              disabled={undoLen === 0}
               data-tooltip="Hoàn tác (Ctrl+Z)"
               id="tool-undo"
-              style={{ opacity: undoStack.length === 0 ? 0.4 : 1 }}
+              style={{ opacity: undoLen === 0 ? 0.4 : 1 }}
             >
-              ↩
+              <Undo2 size={18} />
             </button>
             <button
               className="tool-btn"
               onClick={handleRedo}
-              disabled={redoStack.length === 0}
+              disabled={false}
               data-tooltip="Làm lại (Ctrl+Y)"
               id="tool-redo"
-              style={{ opacity: redoStack.length === 0 ? 0.4 : 1 }}
+              style={{ opacity: 1 }}
             >
-              ↪
+              <Redo2 size={18} />
             </button>
             <div className="tool-divider" />
 
@@ -926,7 +1177,7 @@ export default function App() {
               data-tooltip="Chọn & Sửa văn bản (V)"
               id="tool-select"
             >
-              ↖
+              <MousePointer2 size={18} />
             </button>
             <div className="tool-divider" />
 
@@ -937,7 +1188,7 @@ export default function App() {
               data-tooltip="Thêm văn bản mới (T)"
               id="tool-text"
             >
-              T
+              <Type size={18} />
             </button>
             <div className="tool-divider" />
 
@@ -948,18 +1199,18 @@ export default function App() {
               data-tooltip="Xoá trắng / Tẩy (W)"
               id="tool-whiteout"
             >
-              ▬
+              <Eraser size={18} />
             </button>
             <div className="tool-divider" />
 
             {/* Sign */}
             <button
               className={`tool-btn ${activeTool === TOOLS.SIGN ? 'active' : ''}`}
-              onClick={() => setShowSignModal(true)}
+              onClick={() => { clearUnconfirmedWhiteouts(); setShowSignModal(true); }}
               data-tooltip="Ký tên"
               id="tool-sign"
             >
-              ✍
+              <PenTool size={18} />
             </button>
             <div className="tool-divider" />
 
@@ -970,18 +1221,18 @@ export default function App() {
               data-tooltip="Vẽ tự do (D)"
               id="tool-draw"
             >
-              ✏
+              <Pencil size={18} />
             </button>
             <div className="tool-divider" />
 
             {/* Line - uses draw mode for now */}
             <button
               className={`tool-btn ${activeTool === TOOLS.LINE ? 'active' : ''}`}
-              onClick={() => setActiveTool(TOOLS.DRAW)}
+              onClick={() => setActiveTool(TOOLS.LINE)}
               data-tooltip="Đường thẳng"
               id="tool-line"
             >
-              ╱
+              <LineIcon size={18} />
             </button>
             <div className="tool-divider" />
 
@@ -992,46 +1243,18 @@ export default function App() {
               data-tooltip="Bôi đậm văn bản (H)"
               id="tool-highlight"
             >
-              <span style={{ backgroundColor: 'rgba(255,255,0,0.5)', padding: '0 3px' }}>T</span>
+              <Highlighter size={18} />
             </button>
             <div className="tool-divider" />
 
             {/* Image */}
             <button
               className="tool-btn"
-              onClick={() => imageInputRef.current?.click()}
+              onClick={() => { clearUnconfirmedWhiteouts(); imageInputRef.current?.click(); }}
               data-tooltip="Chèn ảnh"
               id="tool-image"
             >
-              🖼
-            </button>
-            <div className="tool-divider" />
-
-            {/* Stamp */}
-            <button
-              className="tool-btn"
-              onClick={() => {
-                const stampDataUrl = createStampDataUrl();
-                if (stampDataUrl) {
-                  const block = {
-                    id: generateId(),
-                    type: 'image',
-                    subType: 'stamp',
-                    dataUrl: stampDataUrl,
-                    x: 100, y: 100, width: 120, height: 120,
-                  };
-                  setCurrentEdits((prev) => ({
-                    ...prev,
-                    imageBlocks: [...(prev.imageBlocks || []), block],
-                  }));
-                  setSelectedId(block.id);
-                  addToast('Đã chèn con dấu', 'success');
-                }
-              }}
-              data-tooltip="Con dấu"
-              id="tool-stamp"
-            >
-              🔏
+              <ImageIcon size={18} />
             </button>
           </div>
 
@@ -1051,7 +1274,7 @@ export default function App() {
             data-tooltip="Mở file PDF khác"
             id="open-another-btn"
           >
-            📂 Mở
+            <FolderOpen size={16} style={{ marginRight: 6 }} /> Mở
           </button>
           <button
             className="btn btn-primary"
@@ -1059,7 +1282,7 @@ export default function App() {
             disabled={totalEdits === 0}
             id="save-btn"
           >
-            💾 Lưu PDF
+            <Save size={16} style={{ marginRight: 6 }} /> Lưu PDF
           </button>
         </div>
       </header>
@@ -1095,26 +1318,28 @@ export default function App() {
 
           <div className="canvas-container">
             <div
+              ref={wrapperRef}
               className="pdf-page-wrapper"
               style={{
                 transform: `scale(${zoom})`,
                 transformOrigin: 'top center',
-                cursor: activeTool === TOOLS.DRAW ? 'crosshair' : activeTool === TOOLS.HIGHLIGHT ? 'text' : 'default',
+                cursor: (activeTool === TOOLS.DRAW || activeTool === TOOLS.LINE) ? 'crosshair' : activeTool === TOOLS.WHITEOUT ? 'crosshair' : activeTool === TOOLS.HIGHLIGHT ? 'text' : 'default',
               }}
               onClick={handleCanvasClick}
               onMouseDown={(e) => {
                 handleWhiteoutMouseDown(e);
                 handleDrawMouseDown(e);
+                handleLineMouseDown(e);
                 handleHighlightMouseDown(e);
               }}
               onMouseMove={(e) => {
-                handleWhiteoutMouseMove(e);
                 handleDrawMouseMove(e);
+                handleLineMouseMove(e);
                 handleHighlightMouseMove(e);
               }}
               onMouseUp={() => {
-                handleWhiteoutMouseUp();
                 handleDrawMouseUp();
+                handleLineMouseUp();
                 handleHighlightMouseUp();
               }}
             >
@@ -1130,7 +1355,16 @@ export default function App() {
               />
 
               {/* Drawing Layer (freehand paths) */}
-              <DrawingLayer paths={currentEdits.drawPaths || []} scale={renderScale} />
+              <DrawingLayer
+                paths={currentEdits.drawPaths || []}
+                scale={renderScale}
+                selectedId={selectedId}
+                onSelect={setSelectedId}
+                onDelete={handleDeleteBlock}
+                onEraseAt={handleEraseAt}
+                activeTool={activeTool}
+                zoom={zoom}
+              />
 
               {/* Live drawing preview */}
               {isDrawingPath && currentPathRef.current.length > 0 && (
@@ -1142,6 +1376,22 @@ export default function App() {
                     strokeWidth={drawWidth * renderScale}
                     strokeLinecap="round"
                     strokeLinejoin="round"
+                  />
+                </svg>
+              )}
+
+              {/* Live line preview */}
+              {isDrawingLine && linePreview && (
+                <svg style={{ position: 'absolute', top: 0, left: 0, width: '100%', height: '100%', pointerEvents: 'none', zIndex: 6 }}>
+                  <line
+                    x1={linePreview.x1 * renderScale}
+                    y1={linePreview.y1 * renderScale}
+                    x2={linePreview.x2 * renderScale}
+                    y2={linePreview.y2 * renderScale}
+                    stroke={drawColor}
+                    strokeWidth={drawWidth * renderScale}
+                    strokeLinecap="round"
+                    strokeDasharray={`${4 * renderScale},${4 * renderScale}`}
                   />
                 </svg>
               )}
@@ -1176,7 +1426,7 @@ export default function App() {
 
               {/* Manual overlay layer */}
               <div
-                className={`text-overlay-layer ${activeTool !== TOOLS.SELECT ? 'editing' : ''}`}
+                className={`text-overlay-layer ${activeTool === TOOLS.TEXT ? 'editing' : ''} ${activeTool === TOOLS.SELECT ? 'selecting' : ''}`}
               >
                 {currentEdits.whiteoutBlocks.map((block) => (
                   <WhiteoutBlock
@@ -1184,6 +1434,7 @@ export default function App() {
                     block={block}
                     isSelected={selectedId === block.id}
                     scale={renderScale}
+                    activeTool={activeTool}
                     onSelect={setSelectedId}
                     onUpdate={handleUpdateBlock}
                     onDelete={handleDeleteBlock}
@@ -1210,6 +1461,7 @@ export default function App() {
                     block={block}
                     isSelected={selectedId === block.id}
                     scale={renderScale}
+                    zoom={zoom}
                     onSelect={setSelectedId}
                     onUpdate={handleUpdateBlock}
                     onDelete={handleDeleteBlock}
@@ -1244,7 +1496,7 @@ export default function App() {
                 data-tooltip="Thu nhỏ"
                 id="zoom-out"
               >
-                −
+                <ZoomOut size={16} />
               </button>
               <span className="zoom-value">{Math.round(zoom * 100)}%</span>
               <button
@@ -1253,7 +1505,7 @@ export default function App() {
                 data-tooltip="Phóng to"
                 id="zoom-in"
               >
-                +
+                <ZoomIn size={16} />
               </button>
               <button
                 className="btn btn-ghost"

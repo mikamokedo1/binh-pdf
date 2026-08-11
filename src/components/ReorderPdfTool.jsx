@@ -4,6 +4,7 @@ import { useState, useRef } from 'react';
 import Link from 'next/link';
 import { PDFDocument } from 'pdf-lib';
 import { pdfjsLib } from '../pdfConfig';
+import { Lightbulb, ArrowUp, ArrowDown, Download } from 'lucide-react';
 
 export default function ReorderPdfTool() {
   const [file, setFile] = useState(null);
@@ -119,13 +120,13 @@ export default function ReorderPdfTool() {
               </div>
               <div style={{ display: 'flex', gap: '12px' }}>
                 <button onClick={() => { setFile(null); setFileBytes(null); setPages([]); }} style={{ padding: '8px 16px', border: '1px solid #d1d5db', borderRadius: '8px', background: 'white', cursor: 'pointer' }}>Đổi file</button>
-                <button onClick={handleSave} disabled={isProcessing} style={{ padding: '8px 20px', border: 'none', borderRadius: '8px', background: isProcessing ? '#9ca3af' : '#0891b2', color: 'white', fontWeight: '700', cursor: isProcessing ? 'wait' : 'pointer' }}>
-                  {isProcessing ? 'Đang xử lý...' : '📥 Lưu & Tải Xuống'}
+                <button onClick={handleSave} disabled={isProcessing} style={{ padding: '8px 20px', border: 'none', borderRadius: '8px', background: isProcessing ? '#9ca3af' : '#0891b2', color: 'white', fontWeight: '700', cursor: isProcessing ? 'wait' : 'pointer', display: 'flex', alignItems: 'center' }}>
+                  {isProcessing ? 'Đang xử lý...' : <><Download size={16} style={{ marginRight: 6 }} /> Lưu & Tải Xuống</>}
                 </button>
               </div>
             </div>
 
-            <p style={{ color: '#6b7280', fontSize: '0.9rem', marginBottom: '16px' }}>💡 Kéo thả các trang để thay đổi thứ tự, hoặc dùng nút ⬆ ⬇</p>
+            <p style={{ color: '#6b7280', fontSize: '0.9rem', marginBottom: '16px', display: 'flex', alignItems: 'center' }}><Lightbulb size={16} style={{ marginRight: 6 }} /> Kéo thả các trang để thay đổi thứ tự, hoặc dùng nút <ArrowUp size={14} style={{ margin: '0 4px' }} /> <ArrowDown size={14} style={{ margin: '0 4px' }} /></p>
 
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(130px, 1fr))', gap: '16px' }}>
               {pages.map((page, i) => (
@@ -148,8 +149,8 @@ export default function ReorderPdfTool() {
                     Trang {page.id} → Vị trí {i + 1}
                   </div>
                   <div style={{ display: 'flex', gap: '4px', justifyContent: 'center' }}>
-                    <button onClick={() => moveUp(i)} disabled={i === 0} style={{ padding: '4px 8px', border: '1px solid #d1d5db', borderRadius: '4px', background: 'white', cursor: i === 0 ? 'not-allowed' : 'pointer', fontSize: '12px' }}>⬆</button>
-                    <button onClick={() => moveDown(i)} disabled={i === pages.length - 1} style={{ padding: '4px 8px', border: '1px solid #d1d5db', borderRadius: '4px', background: 'white', cursor: i === pages.length - 1 ? 'not-allowed' : 'pointer', fontSize: '12px' }}>⬇</button>
+                    <button onClick={() => moveUp(i)} disabled={i === 0} style={{ padding: '4px 8px', border: '1px solid #d1d5db', borderRadius: '4px', background: 'white', cursor: i === 0 ? 'not-allowed' : 'pointer', fontSize: '12px', display: 'flex', alignItems: 'center' }}><ArrowUp size={14} /></button>
+                    <button onClick={() => moveDown(i)} disabled={i === pages.length - 1} style={{ padding: '4px 8px', border: '1px solid #d1d5db', borderRadius: '4px', background: 'white', cursor: i === pages.length - 1 ? 'not-allowed' : 'pointer', fontSize: '12px', display: 'flex', alignItems: 'center' }}><ArrowDown size={14} /></button>
                   </div>
                 </div>
               ))}
