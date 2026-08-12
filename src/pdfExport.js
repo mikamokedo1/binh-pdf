@@ -1,4 +1,4 @@
-import { PDFDocument, rgb, StandardFonts } from 'pdf-lib';
+import { PDFDocument, rgb, StandardFonts, PDFString, PDFName } from 'pdf-lib';
 import fontkit from '@pdf-lib/fontkit';
 
 // ── Custom font paths (served from /public) ────────────
@@ -147,7 +147,7 @@ export async function exportPdf(originalBytes, pageEdits, pageDimensions) {
             font = await getCustomFont(tb.bold, tb.italic);
           }
 
-          page.drawText(line, { x, y, size: fontSize, font, color });
+          page.drawText(line, { x, y, size: fontSize, font, color, opacity: tb.opacity !== undefined ? tb.opacity : 1 });
         }
       }
     }
@@ -166,6 +166,7 @@ export async function exportPdf(originalBytes, pageEdits, pageDimensions) {
             end: { x: p2.x * scaleX, y: pdfHeight - (p2.y * scaleY) },
             thickness,
             color,
+            opacity: path.opacity !== undefined ? path.opacity : 1,
           });
         }
       }
@@ -174,13 +175,17 @@ export async function exportPdf(originalBytes, pageEdits, pageDimensions) {
     // Draw highlight blocks (semi-transparent yellow rectangles)
     if (edits.highlightBlocks) {
       for (const hb of edits.highlightBlocks) {
+        let rectColor = rgb(1, 1, 0); // fallback yellow
+        if (hb.color && hb.color.startsWith('#')) {
+          rectColor = hexToRgb(hb.color);
+        }
         page.drawRectangle({
           x: hb.x * scaleX,
           y: pdfHeight - (hb.y * scaleY) - (hb.height * scaleY),
           width: hb.width * scaleX,
           height: hb.height * scaleY,
-          color: rgb(1, 1, 0), // yellow
-          opacity: 0.35,
+          color: rectColor,
+          opacity: hb.opacity !== undefined ? hb.opacity : 0.35,
         });
       }
     }
@@ -203,9 +208,47 @@ export async function exportPdf(originalBytes, pageEdits, pageDimensions) {
             y: pdfHeight - (ib.y * scaleY) - (ib.height * scaleY),
             width: ib.width * scaleX,
             height: ib.height * scaleY,
+            opacity: ib.opacity !== undefined ? ib.opacity : 1,
           });
         } catch (err) {
           console.error('Failed to embed image:', err);
+        }
+      }
+    }
+
+    // Draw link blocks (URL / Page jump)
+    if (edits.linkBlocks) {
+      for (const lb of edits.linkBlocks) {
+        if (lb.linkType === 'url' && !lb.url) continue;
+        
+        const pdfY = pdfHeight - (lb.y * scaleY) - (lb.height * scaleY);
+        
+        const actionDict = lb.linkType === 'page' 
+          ? pdfDoc.context.obj({
+              Type: 'Action',
+              S: 'GoTo',
+              D: [ pdfDoc.getPages()[(lb.page || 1) - 1]?.ref || pdfDoc.getPages()[0]?.ref, PDFName.of('Fit') ]
+            })
+          : pdfDoc.context.obj({
+              Type: 'Action',
+              S: 'URI',
+              URI: PDFString.of(lb.url || '')
+            });
+            
+        const linkAnnotation = pdfDoc.context.obj({
+          Type: 'Annot',
+          Subtype: 'Link',
+          Rect: [lb.x * scaleX, pdfY, (lb.x + lb.width) * scaleX, pdfY + lb.height * scaleY],
+          Border: [0, 0, 0],
+          C: [0, 0, 1],
+          A: actionDict,
+        });
+        
+        const annots = page.node.Annots();
+        if (annots) {
+          annots.push(linkAnnotation);
+        } else {
+          page.node.set(PDFName.of('Annots'), pdfDoc.context.obj([linkAnnotation]));
         }
       }
     }

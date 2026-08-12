@@ -129,6 +129,7 @@ export default function TextBlock({
     color: block.color,
     fontWeight: block.bold ? 'bold' : 'normal',
     fontStyle: block.italic ? 'italic' : 'normal',
+    opacity: block.opacity !== undefined ? block.opacity : 1,
   };
 
   return (

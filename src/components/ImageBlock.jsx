@@ -73,7 +73,7 @@ export default function ImageBlock({ block, isSelected, scale, zoom = 1, onSelec
       <img
         src={block.dataUrl}
         alt=""
-        style={{ width: '100%', height: '100%', objectFit: 'contain', pointerEvents: 'none' }}
+        style={{ width: '100%', height: '100%', objectFit: 'contain', pointerEvents: 'none', opacity: block.opacity !== undefined ? block.opacity : 1 }}
         draggable={false}
       />
       {isSelected && (

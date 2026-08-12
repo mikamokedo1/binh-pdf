@@ -7,6 +7,7 @@ export default function SignatureModal({ onSave, onClose }) {
   const [hasDrawn, setHasDrawn] = useState(false);
   const [penColor, setPenColor] = useState('#000000');
   const [penWidth, setPenWidth] = useState(2);
+  const [penOpacity, setPenOpacity] = useState(1);
 
   const getPos = (e) => {
     const canvas = canvasRef.current;
@@ -30,9 +31,10 @@ export default function SignatureModal({ onSave, onClose }) {
     ctx.lineWidth = penWidth;
     ctx.lineCap = 'round';
     ctx.lineJoin = 'round';
+    ctx.globalAlpha = penOpacity;
     setIsDrawing(true);
     setHasDrawn(true);
-  }, [penColor, penWidth]);
+  }, [penColor, penWidth, penOpacity]);
 
   const draw = useCallback((e) => {
     if (!isDrawing) return;
@@ -81,7 +83,7 @@ export default function SignatureModal({ onSave, onClose }) {
     cropCanvas.height = h;
     const cropCtx = cropCanvas.getContext('2d');
     cropCtx.drawImage(canvas, minX - 5, minY - 5, w, h, 0, 0, w, h);
-    onSave(cropCanvas.toDataURL('image/png'), w, h);
+    onSave(cropCanvas.toDataURL('image/png'), w, h, penOpacity);
   };
 
   const modalStyle = {
@@ -102,6 +104,8 @@ export default function SignatureModal({ onSave, onClose }) {
           <input type="color" value={penColor} onChange={(e) => setPenColor(e.target.value)} style={{ width: '32px', height: '32px', border: 'none', cursor: 'pointer' }} />
           <label style={{ fontSize: '0.85rem', fontWeight: '600' }}>Độ dày:</label>
           <input type="range" min="1" max="6" value={penWidth} onChange={(e) => setPenWidth(Number(e.target.value))} style={{ width: '80px' }} />
+          <label style={{ fontSize: '0.85rem', fontWeight: '600' }}>Độ mờ:</label>
+          <input type="range" min="0.1" max="1" step="0.1" value={penOpacity} onChange={(e) => setPenOpacity(Number(e.target.value))} style={{ width: '80px' }} />
         </div>
         <canvas
           ref={canvasRef}

@@ -74,6 +74,13 @@ export default function DrawingLayer({ paths, scale, selectedId, onSelect, onDel
               strokeWidth={(path.strokeWidth || 2) * scale}
               strokeLinecap="round"
               strokeLinejoin="round"
+              strokeDasharray={
+                path.style === 'dotted' ? `0, ${(path.strokeWidth || 2) * scale * 2}` :
+                path.style === 'dotted-wide' ? `0, ${(path.strokeWidth || 2) * scale * 4}` :
+                path.style === 'dashed' ? `${(path.strokeWidth || 2) * scale * 2}, ${(path.strokeWidth || 2) * scale * 2}` :
+                path.style === 'dashed-wide' ? `${(path.strokeWidth || 2) * scale * 4}, ${(path.strokeWidth || 2) * scale * 4}` :
+                'none'
+              }
               opacity={path.opacity || 1}
               style={isSelectMode ? { cursor: 'pointer' } : undefined}
               onClick={isSelectMode ? (e) => {

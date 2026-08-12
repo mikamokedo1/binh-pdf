@@ -16,8 +16,9 @@ import SignatureModal from './components/SignatureModal';
 import ImageBlock from './components/ImageBlock';
 import DrawingLayer from './components/DrawingLayer';
 import HighlightBlock from './components/HighlightBlock';
+import LinkBlock from './components/LinkBlock';
 import { sharedPdfFile, setSharedPdfFile } from './store';
-import { Undo2, Redo2, MousePointer2, Type, Eraser, PenTool, Pencil, Minus as LineIcon, Highlighter, ImageIcon, FolderOpen, Save, ZoomOut, ZoomIn } from 'lucide-react';
+import { Undo2, Redo2, MousePointer2, Type, Eraser, PenTool, Pencil, Minus as LineIcon, ArrowUpRight, Square, Circle, Hexagon, ChevronDown, Highlighter, ImageIcon, FolderOpen, Save, ZoomOut, ZoomIn, Link2 as LinkIcon } from 'lucide-react';
 
 import Footer from './components/Footer';
 
@@ -42,8 +43,6 @@ export default function App() {
 
   // Extracted text per page: { [pageNum]: ExtractedItem[] }
   const [extractedText, setExtractedText] = useState({});
-  // IDs of extracted items that have been converted to editable blocks
-  const [convertedIds, setConvertedIds] = useState({}); // { [pageNum]: Set }
 
   // Text selection tracking for partial formatting
   const [textSelection, setTextSelection] = useState(null); // { blockId, start, end }
@@ -61,10 +60,14 @@ export default function App() {
   const currentPathRef = useRef([]);
   const [drawColor, setDrawColor] = useState('#000000');
   const [drawWidth, setDrawWidth] = useState(2);
+  const [drawStyle, setDrawStyle] = useState('solid');
+  const [drawOpacity, setDrawOpacity] = useState(1);
   const [drawTick, setDrawTick] = useState(0);
 
   // Line drawing state
   const [isDrawingLine, setIsDrawingLine] = useState(false);
+  const [activeShapeType, setActiveShapeType] = useState('line');
+  const [showShapeDropdown, setShowShapeDropdown] = useState(false);
   const lineStartRef = useRef(null);
   const [linePreview, setLinePreview] = useState(null);
 
@@ -72,7 +75,13 @@ export default function App() {
   const [isDrawingHighlight, setIsDrawingHighlight] = useState(false);
   const highlightStartRef = useRef(null);
   const [highlightPreview, setHighlightPreview] = useState(null);
-  const [highlightColor, setHighlightColor] = useState('rgba(255, 255, 0, 0.35)');
+  const [highlightColor, setHighlightColor] = useState('#ffff00');
+  const [highlightOpacity, setHighlightOpacity] = useState(0.35);
+
+  // Link drawing state
+  const [isDrawingLink, setIsDrawingLink] = useState(false);
+  const linkStartRef = useRef(null);
+  const [linkPreview, setLinkPreview] = useState(null);
 
   // Signature modal
   const [showSignModal, setShowSignModal] = useState(false);
@@ -101,9 +110,15 @@ export default function App() {
     drawPaths: [],
     imageBlocks: [],
     highlightBlocks: [],
+    linkBlocks: [],
   };
   const currentExtracted = extractedText[currentPage] || [];
-  const currentConverted = convertedIds[currentPage] || new Set();
+  // Derive convertedIds from textBlocks so undo/redo automatically restores overlay
+  const currentConverted = new Set(
+    currentEdits.textBlocks
+      .filter((b) => b.extractedItemId)
+      .map((b) => b.extractedItemId)
+  );
 
   // Reusable: remove unconfirmed whiteout blocks
   const clearUnconfirmedWhiteouts = useCallback(() => {
@@ -139,6 +154,7 @@ export default function App() {
           drawPaths: [],
           imageBlocks: [],
           highlightBlocks: [],
+          linkBlocks: [],
         };
 
         // Debounced undo: only save the FIRST state before a batch of rapid changes
@@ -224,7 +240,7 @@ export default function App() {
         setPageEdits({});
         setPageDimensions({});
         setExtractedText({});
-        setConvertedIds({});
+
         setSelectedId(null);
         setActiveTool(TOOLS.SELECT);
         setZoom(1.0);
@@ -301,7 +317,7 @@ export default function App() {
       // Extract text (only if not already extracted for this page)
       if (!extractedText[currentPage]) {
         try {
-          const items = await extractTextItems(page);
+          const items = await extractTextItems(page, pdfBytes, currentPage - 1);
           if (!cancelled) {
             setExtractedText((prev) => ({ ...prev, [currentPage]: items }));
           }
@@ -335,9 +351,11 @@ export default function App() {
       };
 
       // 2. Create an editable text block preserving original style
+
       const textBlock = {
         id: generateId(),
         type: 'text',
+        extractedItemId: item.id, // link back to extracted item for undo support
         x: item.x,
         y: item.y,
         width: item.width + 20, // slight extra width for editing room
@@ -356,14 +374,8 @@ export default function App() {
         whiteoutBlocks: [...prev.whiteoutBlocks, whiteout],
       }));
 
-      // 3. Mark the extracted item as converted (hide overlay)
-      setConvertedIds((prev) => {
-        const pageSet = new Set(prev[currentPage] || []);
-        pageSet.add(item.id);
-        return { ...prev, [currentPage]: pageSet };
-      });
-
-      // 4. Select the new text block for immediate editing
+      // 3. Select the new text block for immediate editing
+      // (overlay is automatically hidden because textBlock has extractedItemId)
       setSelectedId(textBlock.id);
       addToast('Đã chọn văn bản — chỉnh sửa ngay hoặc điều chỉnh ở bảng bên', 'info');
     },
@@ -521,6 +533,12 @@ export default function App() {
         highlightBlocks: (prev.highlightBlocks || []).map((b) =>
           b.id === id ? { ...b, ...updates } : b
         ),
+        linkBlocks: (prev.linkBlocks || []).map((b) =>
+          b.id === id ? { ...b, ...updates } : b
+        ),
+        drawPaths: (prev.drawPaths || []).map((b) =>
+          b.id === id ? { ...b, ...updates } : b
+        ),
       }));
     },
     [setCurrentEdits]
@@ -534,6 +552,7 @@ export default function App() {
         whiteoutBlocks: prev.whiteoutBlocks.filter((b) => b.id !== id),
         imageBlocks: (prev.imageBlocks || []).filter((b) => b.id !== id),
         highlightBlocks: (prev.highlightBlocks || []).filter((b) => b.id !== id),
+        linkBlocks: (prev.linkBlocks || []).filter((b) => b.id !== id),
         drawPaths: (prev.drawPaths || []).filter((b) => b.id !== id),
       }));
       if (selectedId === id) setSelectedId(null);
@@ -644,6 +663,8 @@ export default function App() {
         points: [...points],
         color: drawColor,
         strokeWidth: drawWidth,
+        style: drawStyle,
+        opacity: drawOpacity,
       };
       setCurrentEdits((prev) => ({
         ...prev,
@@ -652,7 +673,7 @@ export default function App() {
     }
     setIsDrawingPath(false);
     currentPathRef.current = [];
-  }, [isDrawingPath, drawColor, drawWidth, setCurrentEdits]);
+  }, [isDrawingPath, drawColor, drawWidth, drawStyle, drawOpacity, setCurrentEdits]);
 
   // ==========================================
   // Line Drawing
@@ -692,12 +713,54 @@ export default function App() {
     const start = lineStartRef.current;
     const end = linePreview;
     if (end && (Math.abs(end.x2 - start.x) > 2 || Math.abs(end.y2 - start.y) > 2)) {
+      let points = [];
+      const sx = start.x;
+      const sy = start.y;
+      const ex = end.x2;
+      const ey = end.y2;
+      
+      if (activeShapeType === 'line') {
+        points = [{ x: sx, y: sy }, { x: ex, y: ey }];
+      } else if (activeShapeType === 'arrow') {
+        const angle = Math.atan2(ey - sy, ex - sx);
+        const headlen = 15;
+        points = [
+          { x: sx, y: sy },
+          { x: ex, y: ey },
+          { x: ex - headlen * Math.cos(angle - Math.PI / 6), y: ey - headlen * Math.sin(angle - Math.PI / 6) },
+          { x: ex, y: ey },
+          { x: ex - headlen * Math.cos(angle + Math.PI / 6), y: ey - headlen * Math.sin(angle + Math.PI / 6) }
+        ];
+      } else if (activeShapeType === 'box') {
+        points = [{ x: sx, y: sy }, { x: ex, y: sy }, { x: ex, y: ey }, { x: sx, y: ey }, { x: sx, y: sy }];
+      } else if (activeShapeType === 'circle') {
+        const cx = (sx + ex) / 2;
+        const cy = (sy + ey) / 2;
+        const rx = Math.abs(ex - sx) / 2;
+        const ry = Math.abs(ey - sy) / 2;
+        for (let i = 0; i <= 60; i++) {
+          const a = (i / 60) * Math.PI * 2;
+          points.push({ x: cx + rx * Math.cos(a), y: cy + ry * Math.sin(a) });
+        }
+      } else if (activeShapeType === 'polygon') {
+        const cx = (sx + ex) / 2;
+        const cy = (sy + ey) / 2;
+        const rx = Math.abs(ex - sx) / 2;
+        const ry = Math.abs(ey - sy) / 2;
+        for (let i = 0; i <= 5; i++) {
+          const a = (i / 5) * Math.PI * 2 - Math.PI / 2;
+          points.push({ x: cx + rx * Math.cos(a), y: cy + ry * Math.sin(a) });
+        }
+      }
+
       const newPath = {
         id: generateId(),
         type: 'draw',
-        points: [{ x: start.x, y: start.y }, { x: end.x2, y: end.y2 }],
+        points: points,
         color: drawColor,
         strokeWidth: drawWidth,
+        style: drawStyle,
+        opacity: drawOpacity,
       };
       setCurrentEdits((prev) => ({
         ...prev,
@@ -707,7 +770,7 @@ export default function App() {
     setIsDrawingLine(false);
     lineStartRef.current = null;
     setLinePreview(null);
-  }, [isDrawingLine, linePreview, drawColor, drawWidth, setCurrentEdits]);
+  }, [isDrawingLine, linePreview, drawColor, drawWidth, drawStyle, drawOpacity, activeShapeType, setCurrentEdits]);
 
   // ==========================================
   // Highlight Drawing
@@ -756,6 +819,7 @@ export default function App() {
         type: 'highlight',
         ...highlightPreview,
         color: highlightColor,
+        opacity: highlightOpacity,
       };
       setCurrentEdits((prev) => ({
         ...prev,
@@ -766,6 +830,70 @@ export default function App() {
     setHighlightPreview(null);
     highlightStartRef.current = null;
   }, [isDrawingHighlight, highlightPreview, highlightColor, setCurrentEdits]);
+
+
+  // ==========================================
+  // Link Drawing
+  // ==========================================
+  const handleLinkMouseDown = useCallback(
+    (e) => {
+      if (activeTool !== TOOLS.LINK) return;
+      const rect = e.currentTarget.getBoundingClientRect();
+      const dim = pageDimensions[currentPage];
+      if (!dim) return;
+      const renderScale = dim.renderScale || 1.5;
+      const x = (e.clientX - rect.left) / (renderScale * zoom);
+      const y = (e.clientY - rect.top) / (renderScale * zoom);
+      setIsDrawingLink(true);
+      linkStartRef.current = { x, y };
+      setLinkPreview({ x, y, width: 0, height: 0 });
+    },
+    [activeTool, currentPage, pageDimensions, zoom]
+  );
+
+  const handleLinkMouseMove = useCallback(
+    (e) => {
+      if (!isDrawingLink || !linkStartRef.current) return;
+      const rect = e.currentTarget.getBoundingClientRect();
+      const dim = pageDimensions[currentPage];
+      if (!dim) return;
+      const renderScale = dim.renderScale || 1.5;
+      const cx = (e.clientX - rect.left) / (renderScale * zoom);
+      const cy = (e.clientY - rect.top) / (renderScale * zoom);
+      const start = linkStartRef.current;
+      setLinkPreview({
+        x: Math.min(start.x, cx),
+        y: Math.min(start.y, cy),
+        width: Math.abs(cx - start.x),
+        height: Math.abs(cy - start.y),
+      });
+    },
+    [isDrawingLink, currentPage, pageDimensions, zoom]
+  );
+
+  const handleLinkMouseUp = useCallback(() => {
+    if (!isDrawingLink || !linkPreview) return;
+    if (linkPreview.width > 3 && linkPreview.height > 3) {
+      const block = {
+        id: generateId(),
+        type: 'link',
+        ...linkPreview,
+        url: '',
+        page: 1,
+        linkType: 'url',
+      };
+      setCurrentEdits((prev) => ({
+        ...prev,
+        linkBlocks: [...(prev.linkBlocks || []), block],
+      }));
+      setSelectedId(block.id);
+      setActiveTool(TOOLS.SELECT);
+      skipNextClickRef.current = true;
+    }
+    setIsDrawingLink(false);
+    setLinkPreview(null);
+    linkStartRef.current = null;
+  }, [isDrawingLink, linkPreview, setCurrentEdits]);
 
   // ==========================================
   // Signature
@@ -783,6 +911,7 @@ export default function App() {
         y: 50,
         width: scaledW,
         height: scaledH,
+        opacity: arguments.length > 3 ? arguments[3] : 1,
       };
       setCurrentEdits((prev) => ({
         ...prev,
@@ -1081,9 +1210,14 @@ export default function App() {
   // Selected Block for Properties Panel
   // ==========================================
   const selectedBlock = selectedId
-    ? [...currentEdits.textBlocks, ...currentEdits.whiteoutBlocks, ...(currentEdits.imageBlocks || []), ...(currentEdits.highlightBlocks || [])].find(
-        (b) => b.id === selectedId
-      )
+    ? [
+        ...currentEdits.textBlocks,
+        ...currentEdits.whiteoutBlocks,
+        ...(currentEdits.imageBlocks || []),
+        ...(currentEdits.highlightBlocks || []),
+        ...(currentEdits.linkBlocks || []),
+        ...(currentEdits.drawPaths || [])
+      ].find((b) => b.id === selectedId)
     : null;
 
   // ==========================================
@@ -1225,15 +1359,89 @@ export default function App() {
             </button>
             <div className="tool-divider" />
 
-            {/* Line - uses draw mode for now */}
-            <button
-              className={`tool-btn ${activeTool === TOOLS.LINE ? 'active' : ''}`}
-              onClick={() => setActiveTool(TOOLS.LINE)}
-              data-tooltip="Đường thẳng"
-              id="tool-line"
-            >
-              <LineIcon size={18} />
-            </button>
+            {/* Shapes */}
+            <div style={{ position: 'relative', display: 'flex', alignItems: 'center' }}>
+              <button
+                className={`tool-btn ${activeTool === TOOLS.LINE ? 'active' : ''}`}
+                onClick={() => setActiveTool(TOOLS.LINE)}
+                data-tooltip="Hình học"
+                id="tool-line"
+                style={{ paddingRight: 4, display: 'flex', alignItems: 'center' }}
+              >
+                {activeShapeType === 'line' && <LineIcon size={18} />}
+                {activeShapeType === 'arrow' && <ArrowUpRight size={18} />}
+                {activeShapeType === 'box' && <Square size={18} />}
+                {activeShapeType === 'circle' && <Circle size={18} />}
+                {activeShapeType === 'polygon' && <Hexagon size={18} />}
+              </button>
+              <button
+                className={`tool-btn ${activeTool === TOOLS.LINE ? 'active' : ''}`}
+                style={{ padding: '0 4px', minWidth: 'unset', marginLeft: '-4px', display: 'flex', alignItems: 'center' }}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  setActiveTool(TOOLS.LINE);
+                  setShowShapeDropdown(!showShapeDropdown);
+                }}
+              >
+                <ChevronDown size={14} />
+              </button>
+
+              {showShapeDropdown && (
+                <>
+                  <div 
+                    style={{ position: 'fixed', inset: 0, zIndex: 99 }} 
+                    onClick={() => setShowShapeDropdown(false)} 
+                  />
+                  <div 
+                    className="shape-dropdown"
+                    style={{
+                      position: 'absolute',
+                      top: '100%',
+                      left: 0,
+                      marginTop: 4,
+                      background: 'white',
+                      border: '1px solid #e2e8f0',
+                      borderRadius: 6,
+                      boxShadow: '0 4px 6px -1px rgba(0, 0, 0, 0.1)',
+                      zIndex: 100,
+                      display: 'flex',
+                      flexDirection: 'column',
+                      padding: 4,
+                      minWidth: 120
+                    }}
+                  >
+                    {[
+                      { type: 'line', icon: LineIcon, label: 'Line' },
+                      { type: 'arrow', icon: ArrowUpRight, label: 'Arrow' },
+                      { type: 'box', icon: Square, label: 'Box' },
+                      { type: 'circle', icon: Circle, label: 'Circle' },
+                      { type: 'polygon', icon: Hexagon, label: 'Polygon' }
+                    ].map(shape => (
+                      <button
+                        key={shape.type}
+                        style={{
+                          display: 'flex', alignItems: 'center', gap: 8,
+                          padding: '6px 12px',
+                          border: 'none', background: 'transparent',
+                          cursor: 'pointer', borderRadius: 4,
+                          textAlign: 'left', width: '100%'
+                        }}
+                        onMouseEnter={(e) => e.currentTarget.style.background = '#f1f5f9'}
+                        onMouseLeave={(e) => e.currentTarget.style.background = 'transparent'}
+                        onClick={() => {
+                          setActiveShapeType(shape.type);
+                          setActiveTool(TOOLS.LINE);
+                          setShowShapeDropdown(false);
+                        }}
+                      >
+                        <shape.icon size={16} />
+                        <span style={{ fontSize: 14 }}>{shape.label}</span>
+                      </button>
+                    ))}
+                  </div>
+                </>
+              )}
+            </div>
             <div className="tool-divider" />
 
             {/* Highlight */}
@@ -1247,6 +1455,18 @@ export default function App() {
             </button>
             <div className="tool-divider" />
 
+
+            {/* Link */}
+            <button
+              className={`tool-btn ${activeTool === TOOLS.LINK ? 'active' : ''}`}
+              onClick={() => setActiveTool(TOOLS.LINK)}
+              data-tooltip="Thêm Liên kết (L)"
+              id="tool-link"
+            >
+              <LinkIcon size={18} />
+            </button>
+            <div className="tool-divider" />
+
             {/* Image */}
             <button
               className="tool-btn"
@@ -1257,14 +1477,6 @@ export default function App() {
               <ImageIcon size={18} />
             </button>
           </div>
-
-          {/* Draw options (shown when draw tool is active) */}
-          {activeTool === TOOLS.DRAW && (
-            <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginLeft: '12px' }}>
-              <input type="color" value={drawColor} onChange={(e) => setDrawColor(e.target.value)} style={{ width: '28px', height: '28px', border: 'none', cursor: 'pointer' }} title="Màu vẽ" />
-              <input type="range" min="1" max="8" value={drawWidth} onChange={(e) => setDrawWidth(Number(e.target.value))} style={{ width: '60px' }} title="Độ dày" />
-            </div>
-          )}
         </div>
 
         <div className="header-right">
@@ -1323,7 +1535,7 @@ export default function App() {
               style={{
                 transform: `scale(${zoom})`,
                 transformOrigin: 'top center',
-                cursor: (activeTool === TOOLS.DRAW || activeTool === TOOLS.LINE) ? 'crosshair' : activeTool === TOOLS.WHITEOUT ? 'crosshair' : activeTool === TOOLS.HIGHLIGHT ? 'text' : 'default',
+                cursor: (activeTool === TOOLS.DRAW || activeTool === TOOLS.LINE || activeTool === TOOLS.LINK) ? 'crosshair' : activeTool === TOOLS.WHITEOUT ? 'crosshair' : activeTool === TOOLS.HIGHLIGHT ? 'text' : 'default',
               }}
               onClick={handleCanvasClick}
               onMouseDown={(e) => {
@@ -1331,16 +1543,19 @@ export default function App() {
                 handleDrawMouseDown(e);
                 handleLineMouseDown(e);
                 handleHighlightMouseDown(e);
+                handleLinkMouseDown(e);
               }}
               onMouseMove={(e) => {
                 handleDrawMouseMove(e);
                 handleLineMouseMove(e);
                 handleHighlightMouseMove(e);
+                handleLinkMouseMove(e);
               }}
               onMouseUp={() => {
                 handleDrawMouseUp();
                 handleLineMouseUp();
                 handleHighlightMouseUp();
+                handleLinkMouseUp();
               }}
             >
               <canvas ref={mainCanvasRef} />
@@ -1376,6 +1591,13 @@ export default function App() {
                     strokeWidth={drawWidth * renderScale}
                     strokeLinecap="round"
                     strokeLinejoin="round"
+                    strokeDasharray={
+                      drawStyle === 'dotted' ? `0, ${drawWidth * renderScale * 2}` :
+                      drawStyle === 'dotted-wide' ? `0, ${drawWidth * renderScale * 4}` :
+                      drawStyle === 'dashed' ? `${drawWidth * renderScale * 2}, ${drawWidth * renderScale * 2}` :
+                      drawStyle === 'dashed-wide' ? `${drawWidth * renderScale * 4}, ${drawWidth * renderScale * 4}` :
+                      'none'
+                    }
                   />
                 </svg>
               )}
@@ -1383,16 +1605,58 @@ export default function App() {
               {/* Live line preview */}
               {isDrawingLine && linePreview && (
                 <svg style={{ position: 'absolute', top: 0, left: 0, width: '100%', height: '100%', pointerEvents: 'none', zIndex: 6 }}>
-                  <line
-                    x1={linePreview.x1 * renderScale}
-                    y1={linePreview.y1 * renderScale}
-                    x2={linePreview.x2 * renderScale}
-                    y2={linePreview.y2 * renderScale}
-                    stroke={drawColor}
-                    strokeWidth={drawWidth * renderScale}
-                    strokeLinecap="round"
-                    strokeDasharray={`${4 * renderScale},${4 * renderScale}`}
-                  />
+                  {(() => {
+                    const sx = linePreview.x1 * renderScale;
+                    const sy = linePreview.y1 * renderScale;
+                    const ex = linePreview.x2 * renderScale;
+                    const ey = linePreview.y2 * renderScale;
+                    let pts = [];
+                    if (activeShapeType === 'line') {
+                      pts = [{x: sx, y: sy}, {x: ex, y: ey}];
+                    } else if (activeShapeType === 'arrow') {
+                      const angle = Math.atan2(ey - sy, ex - sx);
+                      const headlen = 15 * renderScale;
+                      pts = [
+                        {x: sx, y: sy}, {x: ex, y: ey},
+                        {x: ex - headlen * Math.cos(angle - Math.PI/6), y: ey - headlen * Math.sin(angle - Math.PI/6)},
+                        {x: ex, y: ey},
+                        {x: ex - headlen * Math.cos(angle + Math.PI/6), y: ey - headlen * Math.sin(angle + Math.PI/6)}
+                      ];
+                    } else if (activeShapeType === 'box') {
+                      pts = [{x: sx, y: sy}, {x: ex, y: sy}, {x: ex, y: ey}, {x: sx, y: ey}, {x: sx, y: sy}];
+                    } else if (activeShapeType === 'circle') {
+                      const cx = (sx + ex)/2, cy = (sy + ey)/2;
+                      const rx = Math.abs(ex - sx)/2, ry = Math.abs(ey - sy)/2;
+                      for(let i=0; i<=60; i++){
+                        const a = (i/60)*Math.PI*2;
+                        pts.push({x: cx + rx*Math.cos(a), y: cy + ry*Math.sin(a)});
+                      }
+                    } else if (activeShapeType === 'polygon') {
+                      const cx = (sx + ex)/2, cy = (sy + ey)/2;
+                      const rx = Math.abs(ex - sx)/2, ry = Math.abs(ey - sy)/2;
+                      for(let i=0; i<=5; i++){
+                        const a = (i/5)*Math.PI*2 - Math.PI/2;
+                        pts.push({x: cx + rx*Math.cos(a), y: cy + ry*Math.sin(a)});
+                      }
+                    }
+                    return (
+                      <polyline
+                        points={pts.map(p => `${p.x},${p.y}`).join(' ')}
+                        fill="none"
+                        stroke={drawColor}
+                        strokeWidth={drawWidth * renderScale}
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                        strokeDasharray={
+                          drawStyle === 'dotted' ? `0, ${drawWidth * renderScale * 2}` :
+                          drawStyle === 'dotted-wide' ? `0, ${drawWidth * renderScale * 4}` :
+                          drawStyle === 'dashed' ? `${drawWidth * renderScale * 2}, ${drawWidth * renderScale * 2}` :
+                          drawStyle === 'dashed-wide' ? `${drawWidth * renderScale * 4}, ${drawWidth * renderScale * 4}` :
+                          'none'
+                        }
+                      />
+                    );
+                  })()}
                 </svg>
               )}
 
@@ -1417,8 +1681,39 @@ export default function App() {
                     top: `${highlightPreview.y * renderScale}px`,
                     width: `${highlightPreview.width * renderScale}px`,
                     height: `${highlightPreview.height * renderScale}px`,
-                    backgroundColor: 'rgba(255, 255, 0, 0.3)',
+                    backgroundColor: highlightColor,
+                    opacity: highlightOpacity,
                     border: '1px dashed #eab308',
+                    pointerEvents: 'none',
+                  }}
+                />
+              )}
+
+
+              {/* Link blocks */}
+              {(currentEdits.linkBlocks || []).map((block) => (
+                <LinkBlock
+                  key={block.id}
+                  block={block}
+                  scale={renderScale}
+                  isSelected={selectedId === block.id}
+                  onSelect={setSelectedId}
+                  onDelete={handleDeleteBlock}
+                  onUpdate={handleUpdateBlock}
+                />
+              ))}
+
+              {/* Link Preview */}
+              {linkPreview && (
+                <div
+                  style={{
+                    position: 'absolute',
+                    left: `${linkPreview.x * renderScale}px`,
+                    top: `${linkPreview.y * renderScale}px`,
+                    width: `${linkPreview.width * renderScale}px`,
+                    height: `${linkPreview.height * renderScale}px`,
+                    backgroundColor: 'rgba(0, 102, 255, 0.1)',
+                    border: '1px dashed #0066ff',
                     pointerEvents: 'none',
                   }}
                 />
@@ -1530,6 +1825,11 @@ export default function App() {
           onUpdate={handleUpdateBlock}
           textSelection={textSelection}
           onSplitFormat={handleSplitFormat}
+          activeTool={activeTool}
+          drawOptions={{ color: drawColor, width: drawWidth, style: drawStyle, opacity: drawOpacity }}
+          setDrawOptions={{ setColor: setDrawColor, setWidth: setDrawWidth, setStyle: setDrawStyle, setOpacity: setDrawOpacity }}
+          highlightOptions={{ color: highlightColor, opacity: highlightOpacity }}
+          setHighlightOptions={{ setColor: setHighlightColor, setOpacity: setHighlightOpacity }}
         />
       </div>
 

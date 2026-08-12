@@ -9,6 +9,7 @@ export const TOOLS = {
   SIGN: 'sign',
   STAMP: 'stamp',
   NOTE: 'note',
+  LINK: 'link',
 };
 
 export const DEFAULT_TEXT_PROPS = {
