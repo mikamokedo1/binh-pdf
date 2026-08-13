@@ -20,7 +20,9 @@ import LinkBlock from './components/LinkBlock';
 import { sharedPdfFile, setSharedPdfFile } from './store';
 import { Undo2, Redo2, MousePointer2, Type, Eraser, PenTool, Pencil, Minus as LineIcon, ArrowUpRight, Square, Circle, Hexagon, ChevronDown, Highlighter, ImageIcon, FolderOpen, Save, ZoomOut, ZoomIn, Link2 as LinkIcon } from 'lucide-react';
 
+import Header from './components/Header';
 import Footer from './components/Footer';
+import Breadcrumb from './components/Breadcrumb';
 
 export default function App() {
   // PDF State
@@ -1225,8 +1227,14 @@ export default function App() {
   // ==========================================
   if (!pdfDoc) {
     return (
-      <div className="app">
+      <div className="app" style={{ minHeight: '100vh', display: 'flex', flexDirection: 'column' }}>
+      <Header />
+      <div style={{ backgroundColor: 'white', padding: '16px 24px 0 24px' }}>
+        <Breadcrumb items={[{ label: 'Chỉnh Sửa PDF' }]} style={{ marginBottom: 0 }} />
+      </div>
         <FileDropzone variant="editor" onFileLoad={handleFileLoad} />
+        <div style={{ flex: 1 }} />
+        <Footer />
         <ToastContainer toasts={toasts} />
       </div>
     );

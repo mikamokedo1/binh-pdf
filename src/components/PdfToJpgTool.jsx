@@ -1,9 +1,15 @@
 'use client';
 
-import { useState, useRef } from 'react';
+import { useState, useRef, useEffect } from 'react';
 import Link from 'next/link';
+import Breadcrumb from './Breadcrumb';
 import { ImageIcon, FileText, Download } from 'lucide-react';
 import { pdfjsLib } from '../pdfConfig';
+import { sharedPdfFile, setSharedPdfFile } from '../store';
+import Header from './Header';
+import Footer from './Footer';
+import Button from './Button';
+import FileDropzone from './FileDropzone';
 
 export default function PdfToJpgTool() {
   const [file, setFile] = useState(null);
@@ -19,6 +25,14 @@ export default function PdfToJpgTool() {
   const [isProcessing, setIsProcessing] = useState(false);
   
   const fileInputRef = useRef(null);
+
+  useEffect(() => {
+    if (sharedPdfFile) {
+      const f = sharedPdfFile;
+      setSharedPdfFile(null);
+      handleFileChange({ target: { files: [f] } });
+    }
+  }, []);
 
   const handleFileChange = async (e) => {
     const selectedFile = e.target.files[0];
@@ -111,51 +125,21 @@ export default function PdfToJpgTool() {
   };
 
   return (
-    <div style={{ maxWidth: '1200px', margin: '0 auto', padding: '2rem' }}>
-      <div style={{ marginBottom: '1rem' }}>
-        <Link href="/" style={{ textDecoration: 'none', color: '#0070f3', fontSize: '1.2rem' }}>
-          ⬅ Quay lại Trang chủ
-        </Link>
-      </div>
-      <h1 style={{ textAlign: 'center', marginBottom: '2rem', color: '#333', display: 'flex', justifyContent: 'center', alignItems: 'center', gap: '8px' }}><ImageIcon size={32} /> PDF sang Ảnh</h1>
-      
-      {!file ? (
-        <div 
-          onClick={() => fileInputRef.current.click()}
-          style={{
-            border: '2px dashed #ccc',
-            borderRadius: '10px',
-            padding: '4rem 2rem',
-            textAlign: 'center',
-            cursor: 'pointer',
-            backgroundColor: '#f9f9f9',
-            transition: 'background-color 0.3s'
-          }}
-          onDragOver={(e) => { e.preventDefault(); e.currentTarget.style.backgroundColor = '#eef'; }}
-          onDragLeave={(e) => { e.currentTarget.style.backgroundColor = '#f9f9f9'; }}
-          onDrop={(e) => {
-            e.preventDefault();
-            e.currentTarget.style.backgroundColor = '#f9f9f9';
-            if (e.dataTransfer.files && e.dataTransfer.files.length > 0) {
-              const droppedFile = e.dataTransfer.files[0];
-              if (droppedFile.type === 'application/pdf') {
-                const fakeEvent = { target: { files: [droppedFile] } };
-                handleFileChange(fakeEvent);
-              }
-            }
-          }}
-        >
-          <input 
-            type="file" 
-            accept="application/pdf" 
-            ref={fileInputRef} 
-            style={{ display: 'none' }} 
-            onChange={handleFileChange}
+    <div style={{ minHeight: '100vh', backgroundColor: '#fafbfc', fontFamily: 'sans-serif', display: 'flex', flexDirection: 'column' }}>
+      <Header />
+
+      <main style={{ maxWidth: '1200px', margin: '40px auto', padding: '0 20px', flex: 1, width: '100%' }}>
+        <h1 style={{ textAlign: 'center', marginBottom: '2rem', color: '#111827', fontWeight: '800', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '8px' }}><ImageIcon size={32} /> PDF sang Ảnh</h1>
+        
+        {!file ? (
+          <FileDropzone 
+            onFilesSelected={(files) => {
+              const fakeEvent = { target: { files } };
+              handleFileChange(fakeEvent);
+            }} 
+            uploadLabel="Chọn File PDF"
           />
-          <div style={{ marginBottom: '1rem', display: 'flex', justifyContent: 'center' }}><FileText size={48} /></div>
-          <h2 style={{ color: '#555' }}>Kéo thả file PDF vào đây hoặc Nhấp để chọn file</h2>
-        </div>
-      ) : (
+        ) : (
         <div>
           <div style={{ display: 'flex', gap: '2rem', marginBottom: '2rem', flexWrap: 'wrap' }}>
             <div style={{ flex: '1 1 300px', backgroundColor: '#f0f8f5', padding: '1.5rem', borderRadius: '8px', border: '1px solid #cce5da' }}>
@@ -195,24 +179,15 @@ export default function PdfToJpgTool() {
               
               <div style={{ marginTop: '2rem', borderTop: '1px solid #ccc', paddingTop: '1rem' }}>
                 <p>Số trang đã chọn: <strong>{selectedPages.size}</strong> / {numPages}</p>
-                <button 
+                <Button 
                   onClick={handleConvertAndDownload} 
                   disabled={isProcessing || selectedPages.size === 0}
-                  style={{
-                    width: '100%',
-                    padding: '0.75rem',
-                    backgroundColor: '#00a86b',
-                    color: 'white',
-                    border: 'none',
-                    borderRadius: '4px',
-                    fontSize: '1.1rem',
-                    cursor: (isProcessing || selectedPages.size === 0) ? 'not-allowed' : 'pointer',
-                    opacity: (isProcessing || selectedPages.size === 0) ? 0.7 : 1,
-                    display: 'flex', alignItems: 'center', justifyContent: 'center'
-                  }}
+                  style={{ width: '100%' }}
+                  variant="success"
+                  size="lg"
                 >
-                  {isProcessing ? 'Đang xử lý...' : <><Download size={16} style={{ marginRight: 6 }} /> Tải xuống các ảnh</>}
-                </button>
+                  {isProcessing ? 'Đang xử lý...' : <><Download size={20} /> Tải xuống các ảnh</>}
+                </Button>
               </div>
             </div>
             
@@ -220,8 +195,8 @@ export default function PdfToJpgTool() {
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1rem' }}>
                 <h3>Chọn trang cần chuyển đổi</h3>
                 <div>
-                  <button onClick={() => setSelectedPages(new Set(Array.from({length: numPages}, (_, i) => i)))} style={secondaryBtnStyle}>Chọn tất cả</button>
-                  <button onClick={() => setSelectedPages(new Set())} style={{ ...secondaryBtnStyle, marginLeft: '0.5rem' }}>Bỏ chọn tất cả</button>
+                  <Button onClick={() => setSelectedPages(new Set(Array.from({length: numPages}, (_, i) => i)))} variant="secondary" size="sm">Chọn tất cả</Button>
+                  <Button onClick={() => setSelectedPages(new Set())} variant="secondary" size="sm" style={{ marginLeft: '0.5rem' }}>Bỏ chọn tất cả</Button>
                 </div>
               </div>
               <div style={{ 
@@ -261,26 +236,22 @@ export default function PdfToJpgTool() {
             </div>
           </div>
           <div style={{ textAlign: 'center' }}>
-            <button 
+            <Button 
               onClick={() => {
                 setFile(null);
                 setPdfRef(null);
                 setThumbnails([]);
                 setSelectedPages(new Set());
               }}
-              style={{
-                padding: '0.5rem 1rem',
-                backgroundColor: '#e0e0e0',
-                border: 'none',
-                borderRadius: '4px',
-                cursor: 'pointer'
-              }}
+              variant="secondary"
             >
               Chọn file khác
-            </button>
+            </Button>
           </div>
         </div>
       )}
+      </main>
+      <Footer />
     </div>
   );
 }
@@ -300,13 +271,4 @@ const inputStyle = {
   padding: '0.5rem',
   borderRadius: '4px',
   border: '1px solid #ccc'
-};
-
-const secondaryBtnStyle = {
-  padding: '0.25rem 0.75rem',
-  backgroundColor: 'white',
-  border: '1px solid #ccc',
-  borderRadius: '4px',
-  cursor: 'pointer',
-  fontSize: '0.9rem'
 };

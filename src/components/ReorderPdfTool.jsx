@@ -1,10 +1,16 @@
 'use client';
 
-import { useState, useRef } from 'react';
+import { useState, useRef, useEffect } from 'react';
+import Header from './Header';
+import Footer from './Footer';
+import Button from './Button';
 import Link from 'next/link';
+import Breadcrumb from './Breadcrumb';
 import { PDFDocument } from 'pdf-lib';
 import { pdfjsLib } from '../pdfConfig';
-import { Lightbulb, ArrowUp, ArrowDown, Download } from 'lucide-react';
+import { sharedPdfFile, setSharedPdfFile } from '../store';
+import { Lightbulb, ArrowUp, ArrowDown, Download, Layers } from 'lucide-react';
+import FileDropzone from './FileDropzone';
 
 export default function ReorderPdfTool() {
   const [file, setFile] = useState(null);
@@ -14,6 +20,15 @@ export default function ReorderPdfTool() {
   const [dragIndex, setDragIndex] = useState(null);
   const [dragOverIndex, setDragOverIndex] = useState(null);
   const fileInputRef = useRef(null);
+
+  
+  useEffect(() => {
+    if (sharedPdfFile) {
+      const f = sharedPdfFile;
+      setSharedPdfFile(null);
+      loadFile(f);
+    }
+  }, []);
 
   const loadFile = async (f) => {
     if (!f || f.type !== 'application/pdf') return alert('Vui lòng chọn file PDF.');
@@ -63,10 +78,11 @@ export default function ReorderPdfTool() {
   };
 
   const handleSave = async () => {
-    if (!fileBytes || !pages.length) return;
+    if (!file || !pages.length) return;
     setIsProcessing(true);
     try {
-      const srcPdf = await PDFDocument.load(fileBytes);
+      const arrayBuffer = await file.arrayBuffer();
+      const srcPdf = await PDFDocument.load(arrayBuffer);
       const newPdf = await PDFDocument.create();
       const newOrder = pages.map((p) => p.id - 1); // 0-indexed
       const copied = await newPdf.copyPages(srcPdf, newOrder);
@@ -90,27 +106,22 @@ export default function ReorderPdfTool() {
   };
 
   return (
-    <div style={{ minHeight: '100vh', backgroundColor: '#f9fafb', fontFamily: 'sans-serif' }}>
-      <header style={{ backgroundColor: 'white', padding: '16px 24px', borderBottom: '1px solid #e5e7eb', display: 'flex', alignItems: 'center' }}>
-        <Link href="/" style={{ textDecoration: 'none', color: '#4f46e5', fontWeight: '600', marginRight: '20px' }}>&larr; Về trang chủ</Link>
-        <h1 style={{ fontSize: '1.25rem', margin: 0, fontWeight: '700' }}>Sắp Xếp Trang PDF</h1>
-      </header>
+    <div style={{ minHeight: '100vh', backgroundColor: '#f9fafb', fontFamily: 'sans-serif', display: 'flex', flexDirection: 'column' }}>
+      <Header />
 
-      <main style={{ maxWidth: '900px', margin: '40px auto', padding: '0 20px' }}>
+      <main style={{ maxWidth: '1200px', margin: '40px auto', padding: '0 20px', flex: 1, width: '100%' }}>
+        <Breadcrumb items={[{ label: 'Sắp Xếp Lại Thứ Tự Trang' }]} />
         <div style={{ textAlign: 'center', marginBottom: '30px' }}>
           <h2 style={{ fontSize: '2rem', fontWeight: '800', color: '#111827', marginBottom: '10px' }}>Sắp Xếp Lại Thứ Tự Trang</h2>
           <p style={{ color: '#6b7280' }}>Kéo thả hoặc dùng nút di chuyển để đổi thứ tự trang PDF. Xử lý trên trình duyệt.</p>
         </div>
 
         {!file ? (
-          <div onClick={() => fileInputRef.current?.click()} onDragOver={(e) => e.preventDefault()} onDrop={(e) => { e.preventDefault(); loadFile(e.dataTransfer.files[0]); }}
-            style={{ border: '3px dashed #cbd5e1', borderRadius: '16px', padding: '50px 40px', textAlign: 'center', backgroundColor: 'white', cursor: 'pointer' }}>
-            <div style={{ fontSize: '48px', marginBottom: '16px' }}>🔀</div>
-            <h3 style={{ fontSize: '1.25rem', fontWeight: '600', margin: '0 0 8px 0' }}>Kéo thả file PDF vào đây</h3>
-            <p style={{ color: '#94a3b8', margin: '0 0 20px 0' }}>hoặc nhấn để chọn file</p>
-            <span style={{ display: 'inline-block', backgroundColor: '#0891b2', color: 'white', padding: '12px 28px', borderRadius: '9999px', fontWeight: '600' }}>Chọn File PDF</span>
-            <input ref={fileInputRef} type="file" accept="application/pdf" onChange={(e) => loadFile(e.target.files[0])} style={{ display: 'none' }} />
-          </div>
+          <FileDropzone
+            onFilesSelected={(files) => loadFile(files[0])}
+            uploadLabel="Chọn File PDF"
+            icon={Layers}
+          />
         ) : (
           <div style={{ backgroundColor: 'white', borderRadius: '16px', padding: '24px', boxShadow: '0 1px 3px rgba(0,0,0,0.1)', border: '1px solid #e5e7eb' }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '20px', paddingBottom: '16px', borderBottom: '1px solid #e5e7eb' }}>
@@ -119,7 +130,7 @@ export default function ReorderPdfTool() {
                 <span style={{ color: '#6b7280', marginLeft: '12px' }}>({pages.length} trang)</span>
               </div>
               <div style={{ display: 'flex', gap: '12px' }}>
-                <button onClick={() => { setFile(null); setFileBytes(null); setPages([]); }} style={{ padding: '8px 16px', border: '1px solid #d1d5db', borderRadius: '8px', background: 'white', cursor: 'pointer' }}>Đổi file</button>
+                <Button onClick={() => { setFile(null); setFileBytes(null); setPages([]); }} variant="secondary" size="sm">Đổi file</Button>
                 <button onClick={handleSave} disabled={isProcessing} style={{ padding: '8px 20px', border: 'none', borderRadius: '8px', background: isProcessing ? '#9ca3af' : '#0891b2', color: 'white', fontWeight: '700', cursor: isProcessing ? 'wait' : 'pointer', display: 'flex', alignItems: 'center' }}>
                   {isProcessing ? 'Đang xử lý...' : <><Download size={16} style={{ marginRight: 6 }} /> Lưu & Tải Xuống</>}
                 </button>
@@ -158,6 +169,7 @@ export default function ReorderPdfTool() {
           </div>
         )}
       </main>
+          <Footer />
     </div>
   );
 }

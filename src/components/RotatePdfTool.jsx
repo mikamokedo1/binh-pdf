@@ -1,10 +1,13 @@
 'use client';
 
-import { useState, useRef } from 'react';
+import {  useState, useRef, useEffect  } from 'react';
+import Breadcrumb from './Breadcrumb';
 import { PDFDocument, degrees } from 'pdf-lib';
 import { pdfjsLib } from '../pdfConfig';
+import { sharedPdfFile, setSharedPdfFile } from '../store';
 import Header from './Header';
 import Footer from './Footer';
+import FileDropzone from './FileDropzone';
 import { RotateCw, FileText, Save } from 'lucide-react';
 
 export default function RotatePdfTool() {
@@ -16,6 +19,15 @@ export default function RotatePdfTool() {
   const [isProcessing, setIsProcessing] = useState(false);
   
   const fileInputRef = useRef(null);
+
+  
+  useEffect(() => {
+    if (sharedPdfFile) {
+      const f = sharedPdfFile;
+      setSharedPdfFile(null);
+      handleFileChange({ target: { files: [f] } });
+    }
+  }, []);
 
   const handleFileChange = async (e) => {
     const selectedFile = e.target.files[0];
@@ -50,31 +62,34 @@ export default function RotatePdfTool() {
   const handleRotatePage = (index, deg) => {
     setRotations(prev => ({
       ...prev,
-      [index]: (prev[index] + deg) % 360
+      [index]: ((prev[index] + deg) % 360 + 360) % 360
     }));
   };
 
   const handleRotateAll = (deg) => {
     const newRotations = {};
     for (let i = 0; i < numPages; i++) {
-      newRotations[i] = (rotations[i] + deg) % 360;
+      newRotations[i] = ((rotations[i] + deg) % 360 + 360) % 360;
     }
     setRotations(newRotations);
   };
 
   const handleSaveAndDownload = async () => {
-    if (!pdfDoc) return;
+    if (!file) return;
     setIsProcessing(true);
     
     try {
-      const pages = pdfDoc.getPages();
+      const arrayBuffer = await file.arrayBuffer();
+      const freshPdfDoc = await PDFDocument.load(arrayBuffer);
+      const pages = freshPdfDoc.getPages();
       pages.forEach((page, index) => {
         const rotationAngle = rotations[index] || 0;
-        const currentRotation = page.getRotation().angle;
-        page.setRotation(degrees((currentRotation + rotationAngle) % 360));
+        const currentRotation = page.getRotation().angle || 0;
+        const newRotation = ((currentRotation + rotationAngle) % 360 + 360) % 360;
+        page.setRotation(degrees(newRotation));
       });
       
-      const pdfBytes = await pdfDoc.save();
+      const pdfBytes = await freshPdfDoc.save();
       const blob = new Blob([pdfBytes], { type: 'application/pdf' });
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
@@ -100,41 +115,15 @@ export default function RotatePdfTool() {
         <h1 style={{ textAlign: 'center', marginBottom: '2rem', color: '#111827', fontWeight: '800', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '8px' }}><RotateCw size={32} /> Xoay File PDF</h1>
         
         {!file ? (
-          <div 
-            onClick={() => fileInputRef.current.click()}
-            style={{
-              border: '2px dashed #cbd5e1',
-              borderRadius: '16px',
-              padding: '4rem 2rem',
-              textAlign: 'center',
-              cursor: 'pointer',
-              backgroundColor: 'white',
-              transition: 'background-color 0.3s'
+          <FileDropzone 
+            onFilesSelected={(files) => {
+              const fakeEvent = { target: { files: [files[0]] } };
+              handleFileChange(fakeEvent);
             }}
-            onDragOver={(e) => { e.preventDefault(); e.currentTarget.style.backgroundColor = '#fef2f2'; }}
-            onDragLeave={(e) => { e.currentTarget.style.backgroundColor = 'white'; }}
-            onDrop={(e) => {
-              e.preventDefault();
-              e.currentTarget.style.backgroundColor = 'white';
-              if (e.dataTransfer.files && e.dataTransfer.files.length > 0) {
-                const droppedFile = e.dataTransfer.files[0];
-                if (droppedFile.type === 'application/pdf') {
-                  const fakeEvent = { target: { files: [droppedFile] } };
-                  handleFileChange(fakeEvent);
-                }
-              }
-            }}
-          >
-            <input 
-              type="file" 
-              accept="application/pdf" 
-              ref={fileInputRef} 
-              style={{ display: 'none' }} 
-              onChange={handleFileChange}
-            />
-            <div style={{ display: 'flex', justifyContent: 'center', marginBottom: '1rem' }}><FileText size={48} /></div>
-            <h2 style={{ color: '#475569', fontSize: '1.25rem', fontWeight: '600' }}>Kéo thả file PDF vào đây hoặc Nhấp để chọn file</h2>
-          </div>
+            uploadLabel="Chọn File PDF"
+            variant="hero"
+            color="#ef4444"
+          />
         ) : (
           <div>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '2rem', backgroundColor: 'white', padding: '1rem', borderRadius: '12px', border: '1px solid #e2e8f0' }}>

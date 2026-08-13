@@ -1,9 +1,14 @@
 'use client';
 
-import { useState, useRef } from 'react';
+import { useState, useRef, useEffect } from 'react';
 import Link from 'next/link';
+import Breadcrumb from './Breadcrumb';
+import Header from './Header';
+import Footer from './Footer';
+import FileDropzone from './FileDropzone';
 import { PDFDocument } from 'pdf-lib';
 import { pdfjsLib } from '../pdfConfig';
+import { sharedPdfFile, setSharedPdfFile } from '../store';
 import { Scissors, Ruler, Pin } from 'lucide-react';
 
 export default function SplitPdfTool() {
@@ -17,6 +22,15 @@ export default function SplitPdfTool() {
   const [specificInput, setSpecificInput] = useState('');
   const [isProcessing, setIsProcessing] = useState(false);
   const fileInputRef = useRef(null);
+
+  
+  useEffect(() => {
+    if (sharedPdfFile) {
+      const f = sharedPdfFile;
+      setSharedPdfFile(null);
+      loadFile(f);
+    }
+  }, []);
 
   const loadFile = async (f) => {
     if (!f || f.type !== 'application/pdf') return alert('Vui lòng chọn file PDF.');
@@ -54,10 +68,11 @@ export default function SplitPdfTool() {
   };
 
   const handleSplit = async () => {
-    if (!fileBytes) return;
+    if (!file) return;
     setIsProcessing(true);
     try {
-      const originalPdf = await PDFDocument.load(fileBytes);
+      const arrayBuffer = await file.arrayBuffer();
+      const originalPdf = await PDFDocument.load(arrayBuffer);
       const total = originalPdf.getPageCount();
 
       const createPdf = async (indices, name) => {
@@ -112,21 +127,19 @@ export default function SplitPdfTool() {
       <Header />
 
       <main style={{ maxWidth: '800px', margin: '40px auto', padding: '0 20px', flex: 1, width: '100%' }}>
+        <Breadcrumb items={[{ label: 'Cắt & Tách File PDF' }]} />
         <div style={{ textAlign: 'center', marginBottom: '30px' }}>
           <h2 style={{ fontSize: '2rem', fontWeight: '800', color: '#111827', marginBottom: '10px' }}>Cắt & Tách File PDF</h2>
           <p style={{ color: '#6b7280' }}>Tách các trang PDF thành nhiều file nhỏ theo khoảng trang hoặc số trang tùy chọn.</p>
         </div>
 
         {!file ? (
-          <div
-            onClick={() => fileInputRef.current.click()}
-            style={{ border: '2px dashed #cbd5e1', borderRadius: '16px', padding: '40px', textAlign: 'center', backgroundColor: 'white', cursor: 'pointer' }}
-          >
-            <div style={{ display: 'flex', justifyContent: 'center', marginBottom: '16px' }}><Scissors size={48} /></div>
-            <h3 style={{ fontSize: '1.25rem', fontWeight: '600', margin: '0 0 8px 0' }}>Nhấn để chọn file PDF</h3>
-            <p style={{ color: '#94a3b8', margin: 0 }}>Chọn 1 file PDF để tiến hành cắt</p>
-            <input type="file" accept="application/pdf" ref={fileInputRef} onChange={(e) => loadFile(e.target.files[0])} style={{ display: 'none' }} />
-          </div>
+          <FileDropzone 
+            onFilesSelected={(files) => loadFile(files[0])}
+            uploadLabel="Chọn File PDF"
+            variant="hero"
+            color="#ea580c"
+          />
         ) : (
           <div style={{ backgroundColor: 'white', borderRadius: '16px', padding: '24px', boxShadow: '0 1px 3px rgba(0,0,0,0.1)' }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '20px', paddingBottom: '12px', borderBottom: '1px solid #e5e7eb' }}>

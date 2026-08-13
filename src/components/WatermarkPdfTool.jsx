@@ -1,9 +1,16 @@
 'use client';
 
-import { useState, useRef } from 'react';
+import { useState, useRef, useEffect } from 'react';
+import Header from './Header';
+import Footer from './Footer';
+import Button from './Button';
+import FileDropzone from './FileDropzone';
 import Link from 'next/link';
+import Breadcrumb from './Breadcrumb';
 import { PDFDocument, rgb, StandardFonts } from 'pdf-lib';
+import fontkit from '@pdf-lib/fontkit';
 import { pdfjsLib } from '../pdfConfig';
+import { sharedPdfFile, setSharedPdfFile } from '../store';
 import { ArrowLeft, Droplets, Pin, Grid3X3, Download } from 'lucide-react';
 
 export default function WatermarkPdfTool() {
@@ -22,6 +29,15 @@ export default function WatermarkPdfTool() {
   const [position, setPosition] = useState('center'); // center, tile
 
   const fileInputRef = useRef(null);
+
+  
+  useEffect(() => {
+    if (sharedPdfFile) {
+      const f = sharedPdfFile;
+      setSharedPdfFile(null);
+      loadFile(f);
+    }
+  }, []);
 
   const loadFile = async (f) => {
     if (!f || f.type !== 'application/pdf') return alert('Vui lòng chọn file PDF.');
@@ -48,11 +64,16 @@ export default function WatermarkPdfTool() {
   };
 
   const handleApply = async () => {
-    if (!fileBytes || !watermarkText.trim()) return;
+    if (!file || !watermarkText.trim()) return;
     setIsProcessing(true);
     try {
-      const pdfDoc = await PDFDocument.load(fileBytes);
-      const font = await pdfDoc.embedFont(StandardFonts.Helvetica);
+      const arrayBuffer = await file.arrayBuffer();
+      const pdfDoc = await PDFDocument.load(arrayBuffer);
+      pdfDoc.registerFontkit(fontkit);
+      
+      const fontRes = await fetch('/fonts/Arimo-Regular.ttf');
+      const fontBytes = await fontRes.arrayBuffer();
+      const font = await pdfDoc.embedFont(fontBytes, { subset: false });
       const { r, g, b } = hexToRgb(color);
       const pages = pdfDoc.getPages();
 
@@ -112,27 +133,26 @@ export default function WatermarkPdfTool() {
   const inputStyle = { width: '100%', padding: '10px', borderRadius: '8px', border: '1px solid #d1d5db', boxSizing: 'border-box' };
 
   return (
-    <div style={{ minHeight: '100vh', backgroundColor: '#f9fafb', fontFamily: 'sans-serif' }}>
-      <header style={{ backgroundColor: 'white', padding: '16px 24px', borderBottom: '1px solid #e5e7eb', display: 'flex', alignItems: 'center' }}>
-        <Link href="/" style={{ textDecoration: 'none', color: '#4f46e5', fontWeight: '600', marginRight: '20px', display: 'flex', alignItems: 'center' }}><ArrowLeft size={16} style={{ marginRight: 4, display: 'inline' }} /> Về trang chủ</Link>
-        <h1 style={{ fontSize: '1.25rem', margin: 0, fontWeight: '700' }}>Đóng Dấu PDF</h1>
-      </header>
+    <div style={{ minHeight: '100vh', backgroundColor: '#f9fafb', fontFamily: 'sans-serif', display: 'flex', flexDirection: 'column' }}>
+      <Header />
 
-      <main style={{ maxWidth: '900px', margin: '40px auto', padding: '0 20px' }}>
+      <main style={{ maxWidth: '900px', margin: '40px auto', padding: '0 20px', flex: 1, width: '100%' }}>
+        <Breadcrumb items={[{ label: 'Thêm Watermark Vào PDF' }]} />
         <div style={{ textAlign: 'center', marginBottom: '30px' }}>
           <h2 style={{ fontSize: '2rem', fontWeight: '800', color: '#111827', marginBottom: '10px' }}>Thêm Watermark Vào PDF</h2>
           <p style={{ color: '#6b7280' }}>Chèn chữ watermark xuyên suốt các trang PDF. Xử lý hoàn toàn trên trình duyệt.</p>
         </div>
 
         {!file ? (
-          <div onClick={() => fileInputRef.current?.click()} onDragOver={(e) => e.preventDefault()} onDrop={(e) => { e.preventDefault(); loadFile(e.dataTransfer.files[0]); }}
-            style={{ border: '3px dashed #cbd5e1', borderRadius: '16px', padding: '50px 40px', textAlign: 'center', backgroundColor: 'white', cursor: 'pointer' }}>
-            <div style={{ display: 'flex', justifyContent: 'center', marginBottom: '16px' }}><Droplets size={48} /></div>
-            <h3 style={{ fontSize: '1.25rem', fontWeight: '600', margin: '0 0 8px 0' }}>Kéo thả file PDF vào đây</h3>
-            <p style={{ color: '#94a3b8', margin: '0 0 20px 0' }}>hoặc nhấn để chọn file</p>
-            <span style={{ display: 'inline-block', backgroundColor: '#7c3aed', color: 'white', padding: '12px 28px', borderRadius: '9999px', fontWeight: '600' }}>Chọn File PDF</span>
-            <input ref={fileInputRef} type="file" accept="application/pdf" onChange={(e) => loadFile(e.target.files[0])} style={{ display: 'none' }} />
-          </div>
+          <FileDropzone
+            onFilesSelected={(files) => loadFile(files[0])}
+            accept="application/pdf"
+            multiple={false}
+            dropzoneTitle="Kéo thả file PDF vào đây"
+            uploadLabel="Chọn File PDF"
+            color="#7c3aed"
+            icon={Droplets}
+          />
         ) : (
           <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '24px' }}>
             {/* Options */}
@@ -188,7 +208,7 @@ export default function WatermarkPdfTool() {
               <h3 style={{ margin: '0 0 16px 0', fontSize: '1.25rem', color: '#111827' }}>Xem trước ({numPages} trang)</h3>
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '12px' }}>
                 <span style={{ color: '#6b7280', fontSize: '0.9rem' }}>{file.name}</span>
-                <button onClick={() => { setFile(null); setFileBytes(null); setPreviewUrl(null); }} style={{ padding: '6px 12px', border: '1px solid #d1d5db', borderRadius: '6px', background: 'white', cursor: 'pointer', fontSize: '0.85rem' }}>Đổi file</button>
+                <Button onClick={() => { setFile(null); setFileBytes(null); setPreviewUrl(null); }} variant="secondary" size="sm">Đổi file</Button>
               </div>
               {previewUrl && (
                 <div style={{ position: 'relative', border: '1px solid #e5e7eb', borderRadius: '8px', overflow: 'hidden' }}>
@@ -210,6 +230,7 @@ export default function WatermarkPdfTool() {
           </div>
         )}
       </main>
+          <Footer />
     </div>
   );
 }

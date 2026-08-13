@@ -1,21 +1,27 @@
 "use client";
-import React, { useState, useRef } from 'react';
+import React, { useState, useRef, useEffect } from 'react';
 import { PDFDocument } from 'pdf-lib';
-import Header from '../../../components/Header';
+import dynamic from 'next/dynamic';
+const Header = dynamic(() => import('../../../components/Header'), { ssr: false });;
 import Footer from '../../../components/Footer';
 import '../../home.css';
 import { FileText, ArrowUp, ArrowDown } from 'lucide-react';
+import { sharedPdfFiles, setSharedPdfFiles } from '../../../store';
+import FileDropzone from '../../../components/FileDropzone';
 
 export default function MergePdfEditorPage() {
   const [files, setFiles] = useState([]);
   const [isMerging, setIsMerging] = useState(false);
-  const fileInputRef = useRef(null);
 
-  const handleFileChange = (e) => {
-    const selectedFiles = Array.from(e.target.files);
-    const pdfFiles = selectedFiles.filter(f => f.type === 'application/pdf' || f.name.toLowerCase().endsWith('.pdf'));
-    setFiles(prev => [...prev, ...pdfFiles.map(file => ({ id: Math.random().toString(), file }))]);
-  };
+  useEffect(() => {
+    if (sharedPdfFiles && sharedPdfFiles.length > 0) {
+      setFiles(prev => [
+        ...prev, 
+        ...sharedPdfFiles.map(file => ({ id: Math.random().toString(), file }))
+      ]);
+      setSharedPdfFiles([]);
+    }
+  }, []);
 
   const handleRemove = (id) => {
     setFiles(files.filter(f => f.id !== id));
@@ -79,31 +85,18 @@ export default function MergePdfEditorPage() {
         </div>
 
         {/* Upload Area */}
-        <div 
-          onClick={() => fileInputRef.current.click()}
-          style={{ 
-            border: '2px dashed #cbd5e1', 
-            borderRadius: '16px', 
-            padding: '40px', 
-            textAlign: 'center',
-            backgroundColor: 'white',
-            cursor: 'pointer',
-            transition: 'border-color 0.2s',
-            marginBottom: '24px'
-          }}
-          onMouseEnter={(e) => e.currentTarget.style.borderColor = '#059669'}
-          onMouseLeave={(e) => e.currentTarget.style.borderColor = '#cbd5e1'}
-        >
-          <div style={{ fontSize: '48px', marginBottom: '16px' }}>📂</div>
-          <h3 style={{ fontSize: '1.25rem', fontWeight: '600', margin: '0 0 8px 0' }}>Nhấn để chọn file PDF</h3>
-          <p style={{ color: '#94a3b8', margin: 0 }}>Bạn có thể chọn nhiều file cùng lúc</p>
-          <input 
-            type="file" 
-            multiple 
-            accept="application/pdf" 
-            ref={fileInputRef} 
-            onChange={handleFileChange}
-            style={{ display: 'none' }}
+        <div style={{ marginBottom: '24px' }}>
+          <FileDropzone 
+            variant="tool" 
+            multiple={true} 
+            onFilesSelected={(newFiles) => {
+              setFiles(prev => [
+                ...prev, 
+                ...newFiles.map(file => ({ id: Math.random().toString(), file }))
+              ]);
+            }} 
+            uploadLabel="Chọn file PDF" 
+            color="#059669"
           />
         </div>
 

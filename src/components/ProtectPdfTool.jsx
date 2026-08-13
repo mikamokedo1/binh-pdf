@@ -1,9 +1,16 @@
 'use client';
 
-import { useState, useRef } from 'react';
+import { useState, useRef, useEffect } from 'react';
+import Header from './Header';
+import Footer from './Footer';
+import Button from './Button';
 import Link from 'next/link';
+import Breadcrumb from './Breadcrumb';
 import { Lock, FileText, KeyRound, EyeOff, Eye, XCircle, AlertTriangle } from 'lucide-react';
 import { PDFDocument } from 'pdf-lib';
+import { encryptPDF } from '@pdfsmaller/pdf-encrypt-lite';
+import { sharedPdfFile, setSharedPdfFile } from '../store';
+import FileDropzone from './FileDropzone';
 
 export default function ProtectPdfTool() {
   const [file, setFile] = useState(null);
@@ -16,6 +23,15 @@ export default function ProtectPdfTool() {
   const [showPassword, setShowPassword] = useState(false);
   const fileInputRef = useRef(null);
 
+  
+  useEffect(() => {
+    if (sharedPdfFile) {
+      const f = sharedPdfFile;
+      setSharedPdfFile(null);
+      loadFile(f);
+    }
+  }, []);
+
   const loadFile = async (f) => {
     if (!f || f.type !== 'application/pdf') return alert('Vui lòng chọn file PDF.');
     setFile(f);
@@ -24,29 +40,26 @@ export default function ProtectPdfTool() {
   };
 
   const handleProtect = async () => {
-    if (!fileBytes) return;
+    if (!file) return;
     if (!password.trim()) return alert('Vui lòng nhập mật khẩu.');
     if (password !== confirmPassword) return alert('Mật khẩu xác nhận không khớp!');
 
     setIsProcessing(true);
     try {
-      const pdfDoc = await PDFDocument.load(fileBytes);
+      const arrayBuffer = await file.arrayBuffer();
+      const pdfBytes = new Uint8Array(arrayBuffer);
 
-      pdfDoc.encrypt({
-        userPassword: password,
+      const pdfBytesOut = await encryptPDF(pdfBytes, password, {
         ownerPassword: ownerPassword || password,
-        permissions: {
-          printing: 'lowResolution',
-          modifying: false,
-          copying: false,
-          annotating: false,
-          fillingForms: false,
-          contentAccessibility: true,
-          documentAssembly: false,
-        },
+        allowPrinting: true,
+        allowHighQualityPrint: false,
+        allowModifying: false,
+        allowCopying: false,
+        allowAnnotating: false,
+        allowFillingForms: false,
+        allowExtraction: true,
+        allowAssembly: false,
       });
-
-      const pdfBytesOut = await pdfDoc.save();
       const blob = new Blob([pdfBytesOut], { type: 'application/pdf' });
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
@@ -69,27 +82,22 @@ export default function ProtectPdfTool() {
   const inputStyle = { width: '100%', padding: '12px', borderRadius: '8px', border: '1px solid #d1d5db', boxSizing: 'border-box', fontSize: '1rem' };
 
   return (
-    <div style={{ minHeight: '100vh', backgroundColor: '#f9fafb', fontFamily: 'sans-serif' }}>
-      <header style={{ backgroundColor: 'white', padding: '16px 24px', borderBottom: '1px solid #e5e7eb', display: 'flex', alignItems: 'center' }}>
-        <Link href="/" style={{ textDecoration: 'none', color: '#4f46e5', fontWeight: '600', marginRight: '20px' }}>&larr; Về trang chủ</Link>
-        <h1 style={{ fontSize: '1.25rem', margin: 0, fontWeight: '700' }}>Đặt Mật Khẩu PDF</h1>
-      </header>
+    <div style={{ minHeight: '100vh', backgroundColor: '#f9fafb', fontFamily: 'sans-serif', display: 'flex', flexDirection: 'column' }}>
+      <Header />
 
-      <main style={{ maxWidth: '600px', margin: '40px auto', padding: '0 20px' }}>
+      <main style={{ maxWidth: '700px', margin: '40px auto', padding: '0 20px', flex: 1, width: '100%' }}>
+        <Breadcrumb items={[{ label: 'Bảo Vệ File PDF' }]} />
         <div style={{ textAlign: 'center', marginBottom: '30px' }}>
           <h2 style={{ fontSize: '2rem', fontWeight: '800', color: '#111827', marginBottom: '10px' }}>Bảo Vệ File PDF</h2>
           <p style={{ color: '#6b7280' }}>Mã hóa PDF bằng mật khẩu để ngăn truy cập trái phép. Xử lý trên trình duyệt.</p>
         </div>
 
         {!file ? (
-          <div onClick={() => fileInputRef.current?.click()} onDragOver={(e) => e.preventDefault()} onDrop={(e) => { e.preventDefault(); loadFile(e.dataTransfer.files[0]); }}
-            style={{ border: '3px dashed #cbd5e1', borderRadius: '16px', padding: '50px 40px', textAlign: 'center', backgroundColor: 'white', cursor: 'pointer' }}>
-            <div style={{ marginBottom: '16px', display: 'flex', justifyContent: 'center' }}><Lock size={48} /></div>
-            <h3 style={{ fontSize: '1.25rem', fontWeight: '600', margin: '0 0 8px 0' }}>Kéo thả file PDF vào đây</h3>
-            <p style={{ color: '#94a3b8', margin: '0 0 20px 0' }}>hoặc nhấn để chọn file</p>
-            <span style={{ display: 'inline-block', backgroundColor: '#059669', color: 'white', padding: '12px 28px', borderRadius: '9999px', fontWeight: '600' }}>Chọn File PDF</span>
-            <input ref={fileInputRef} type="file" accept="application/pdf" onChange={(e) => loadFile(e.target.files[0])} style={{ display: 'none' }} />
-          </div>
+          <FileDropzone
+            onFilesSelected={(files) => loadFile(files[0])}
+            uploadLabel="Chọn File PDF"
+            icon={Lock}
+          />
         ) : (
           <div style={cardStyle}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '24px', paddingBottom: '16px', borderBottom: '1px solid #e5e7eb' }}>
@@ -97,7 +105,7 @@ export default function ProtectPdfTool() {
                 <span style={{ fontSize: '24px', marginRight: '10px', display: 'inline-flex', alignItems: 'center' }}><FileText size={24} /></span>
                 <strong style={{ color: '#111827' }}>{file.name}</strong>
               </div>
-              <button onClick={() => { setFile(null); setFileBytes(null); setPassword(''); setConfirmPassword(''); }} style={{ padding: '8px 16px', border: '1px solid #d1d5db', borderRadius: '8px', background: 'white', cursor: 'pointer' }}>Đổi file</button>
+              <Button onClick={() => { setFile(null); setFileBytes(null); setPassword(''); setConfirmPassword(''); setOwnerPassword(''); }} variant="secondary" size="sm">Đổi file</Button>
             </div>
 
             <div style={{ marginBottom: '16px' }}>
@@ -146,6 +154,7 @@ export default function ProtectPdfTool() {
           </div>
         )}
       </main>
+          <Footer />
     </div>
   );
 }

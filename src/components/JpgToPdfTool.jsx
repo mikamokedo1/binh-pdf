@@ -1,7 +1,12 @@
 'use client';
 
 import { useState, useRef } from 'react';
+import Header from './Header';
+import Footer from './Footer';
+import Button from './Button';
+import FileDropzone from './FileDropzone';
 import Link from 'next/link';
+import Breadcrumb from './Breadcrumb';
 import { ImageIcon, ArrowUp, ArrowDown, Download } from 'lucide-react';
 import { PDFDocument, PageSizes } from 'pdf-lib';
 
@@ -141,39 +146,28 @@ export default function JpgToPdfTool() {
   const cardStyle = { backgroundColor: 'white', borderRadius: '16px', padding: '24px', boxShadow: '0 1px 3px rgba(0,0,0,0.1)', border: '1px solid #e5e7eb' };
 
   return (
-    <div style={{ minHeight: '100vh', backgroundColor: '#f9fafb', fontFamily: 'sans-serif' }}>
-      <header style={{ backgroundColor: 'white', padding: '16px 24px', borderBottom: '1px solid #e5e7eb', display: 'flex', alignItems: 'center' }}>
-        <Link href="/" style={{ textDecoration: 'none', color: '#4f46e5', fontWeight: '600', marginRight: '20px' }}>&larr; Về trang chủ</Link>
-        <h1 style={{ fontSize: '1.25rem', margin: 0, fontWeight: '700' }}>Ảnh sang PDF</h1>
-      </header>
+    <div style={{ minHeight: '100vh', backgroundColor: '#f9fafb', fontFamily: 'sans-serif', display: 'flex', flexDirection: 'column' }}>
+      <Header />
 
-      <main style={{ ...sectionStyle, marginTop: '40px' }}>
-        <div style={{ textAlign: 'center', marginBottom: '30px' }}>
-          <h2 style={{ fontSize: '2rem', fontWeight: '800', color: '#111827', marginBottom: '10px' }}>Chuyển Ảnh Thành PDF</h2>
-          <p style={{ color: '#6b7280' }}>Hỗ trợ JPG, PNG, WEBP. Gộp nhiều ảnh vào 1 file PDF. Xử lý hoàn toàn trên trình duyệt.</p>
-        </div>
+      <main style={{ maxWidth: '900px', margin: '40px auto', padding: '0 20px', flex: 1, width: '100%' }}>
+        <h1 style={{ textAlign: 'center', marginBottom: '1rem', color: '#111827', fontWeight: '800', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '8px' }}>
+          <ImageIcon size={32} /> Chuyển Ảnh Thành PDF
+        </h1>
+        <p style={{ textAlign: 'center', color: '#6b7280', marginBottom: '2rem' }}>
+          Hỗ trợ JPG, PNG, WEBP. Gộp nhiều ảnh vào 1 file PDF. Xử lý hoàn toàn trên trình duyệt.
+        </p>
 
-        {/* Upload */}
-        <div
-          onClick={() => fileInputRef.current?.click()}
-          onDragOver={(e) => { e.preventDefault(); setIsDragging(true); }}
-          onDragLeave={() => setIsDragging(false)}
-          onDrop={(e) => { e.preventDefault(); setIsDragging(false); handleFiles(e.dataTransfer.files); }}
-          style={{
-            border: `3px dashed ${isDragging ? '#4f46e5' : '#cbd5e1'}`,
-            borderRadius: '16px', padding: '50px 40px', textAlign: 'center',
-            backgroundColor: isDragging ? '#eef2ff' : 'white', cursor: 'pointer',
-            transition: 'all 0.2s', marginBottom: '24px',
-          }}
-        >
-          <div style={{ marginBottom: '16px', display: 'flex', justifyContent: 'center' }}><ImageIcon size={48} /></div>
-          <h3 style={{ fontSize: '1.25rem', fontWeight: '600', margin: '0 0 8px 0' }}>Kéo thả ảnh vào đây</h3>
-          <p style={{ color: '#94a3b8', margin: '0 0 20px 0' }}>hoặc nhấn để chọn file (JPG, PNG, WEBP)</p>
-          <span style={{ display: 'inline-block', backgroundColor: '#4f46e5', color: 'white', padding: '12px 28px', borderRadius: '9999px', fontWeight: '600' }}>Chọn Ảnh</span>
-          <input ref={fileInputRef} type="file" multiple accept="image/jpeg,image/png,image/webp" onChange={(e) => { handleFiles(e.target.files); e.target.value = null; }} style={{ display: 'none' }} />
-        </div>
-
-        {images.length > 0 && (
+        {images.length === 0 ? (
+          <FileDropzone
+            onFilesSelected={handleFiles}
+            accept="image/jpeg,image/png,image/webp"
+            multiple={true}
+            dropzoneTitle="Kéo thả ảnh vào đây"
+            uploadLabel="Chọn Ảnh"
+            color="#4f46e5"
+            icon={ImageIcon}
+          />
+        ) : (
           <div style={cardStyle}>
             {/* Options */}
             <div style={{ display: 'flex', flexWrap: 'wrap', gap: '16px', marginBottom: '24px', paddingBottom: '20px', borderBottom: '1px solid #e5e7eb' }}>
@@ -227,6 +221,7 @@ export default function JpgToPdfTool() {
             {/* Actions */}
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', paddingTop: '20px', borderTop: '1px solid #e5e7eb' }}>
               <button onClick={() => fileInputRef.current?.click()} style={{ padding: '12px 24px', border: '1px solid #d1d5db', borderRadius: '8px', background: 'white', cursor: 'pointer', fontWeight: '600' }}>+ Thêm ảnh</button>
+              <input ref={fileInputRef} type="file" multiple accept="image/jpeg,image/png,image/webp" onChange={(e) => { handleFiles(e.target.files); e.target.value = null; }} style={{ display: 'none' }} />
               <button onClick={generatePDF} disabled={isProcessing} style={{
                 padding: '14px 32px', border: 'none', borderRadius: '8px',
                 background: isProcessing ? '#9ca3af' : '#4f46e5', color: 'white',
@@ -239,6 +234,7 @@ export default function JpgToPdfTool() {
           </div>
         )}
       </main>
+          <Footer />
     </div>
   );
 }

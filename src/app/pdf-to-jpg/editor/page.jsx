@@ -1,3 +1,4 @@
 "use client";
-import PdfToJpgTool from '../../../components/PdfToJpgTool';
+import dynamic from 'next/dynamic';
+const PdfToJpgTool = dynamic(() => import('../../../components/PdfToJpgTool'), { ssr: false });;
 export default function PdfToJpgEditorPage() { return <PdfToJpgTool />; }

@@ -14,5 +14,5 @@ const faqs = [
 ];
 const seoContent = (<><h2 style={{fontSize:'1.5rem',fontWeight:'800',color:'#0f172a',marginBottom:16}}>Tạo PDF từ ảnh nhanh chóng</h2><p><strong>SuaPDF.com</strong> giúp bạn gộp nhiều ảnh thành một file PDF hoàn chỉnh. Rất tiện lợi cho việc tạo album ảnh, tài liệu scan, hoặc portfolio.</p></>);
 export default function JpgToPdfPage() {
-  return <ToolLandingPage toolId="jpg-to-pdf" title="Chuyển Ảnh sang PDF" subtitle="Gộp nhiều ảnh JPG/PNG thành một file PDF hoàn chỉnh. Miễn phí." image="/icons/jpg-to-pdf.jpg" color="#0891b2" uploadLabel="Chọn Ảnh" steps={steps} faqs={faqs} seoContent={seoContent} />;
+  return <ToolLandingPage toolId="jpg-to-pdf" title="Chuyển Ảnh sang PDF" subtitle="Gộp nhiều ảnh JPG/PNG thành một file PDF hoàn chỉnh. Miễn phí." image="/icons/jpg-to-pdf.jpg" color="#0891b2" uploadLabel="Chọn Ảnh" dropzoneTitle="Kéo thả file ảnh vào đây" accept="image/jpeg,image/png,image/webp,.jpg,.jpeg,.png,.webp" steps={steps} faqs={faqs} seoContent={seoContent} />;
 }

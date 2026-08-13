@@ -1,10 +1,16 @@
 'use client';
 
-import { useState, useRef } from 'react';
+import { useState, useRef, useEffect } from 'react';
+import Header from './Header';
+import Footer from './Footer';
+import Button from './Button';
 import Link from 'next/link';
+import Breadcrumb from './Breadcrumb';
 import { ArrowLeft, Package, Download } from 'lucide-react';
 import { PDFDocument } from 'pdf-lib';
 import { pdfjsLib } from '../pdfConfig';
+import { sharedPdfFile, setSharedPdfFile } from '../store';
+import FileDropzone from './FileDropzone';
 
 export default function CompressPdfTool() {
   const [file, setFile] = useState(null);
@@ -16,6 +22,14 @@ export default function CompressPdfTool() {
   const [isProcessing, setIsProcessing] = useState(false);
   const [downloadUrl, setDownloadUrl] = useState(null);
   const fileInputRef = useRef(null);
+
+  useEffect(() => {
+    if (sharedPdfFile) {
+      const f = sharedPdfFile;
+      setSharedPdfFile(null);
+      loadFile(f);
+    }
+  }, []);
 
   const formatSize = (bytes) => {
     if (bytes < 1024) return bytes + ' B';
@@ -95,27 +109,22 @@ export default function CompressPdfTool() {
   const cardStyle = { backgroundColor: 'white', borderRadius: '16px', padding: '24px', boxShadow: '0 1px 3px rgba(0,0,0,0.1)', border: '1px solid #e5e7eb' };
 
   return (
-    <div style={{ minHeight: '100vh', backgroundColor: '#f9fafb', fontFamily: 'sans-serif' }}>
-      <header style={{ backgroundColor: 'white', padding: '16px 24px', borderBottom: '1px solid #e5e7eb', display: 'flex', alignItems: 'center' }}>
-        <Link href="/" style={{ textDecoration: 'none', color: '#4f46e5', fontWeight: '600', marginRight: '20px', display: 'flex', alignItems: 'center' }}><ArrowLeft size={16} style={{ marginRight: 4, display: 'inline' }} /> Về trang chủ</Link>
-        <h1 style={{ fontSize: '1.25rem', margin: 0, fontWeight: '700' }}>Nén PDF</h1>
-      </header>
+    <div style={{ minHeight: '100vh', backgroundColor: '#f9fafb', fontFamily: 'sans-serif', display: 'flex', flexDirection: 'column' }}>
+      <Header />
 
-      <main style={{ maxWidth: '700px', margin: '40px auto', padding: '0 20px' }}>
+      <main style={{ maxWidth: '700px', margin: '40px auto', padding: '0 20px', flex: 1, width: '100%' }}>
+        <Breadcrumb items={[{ label: 'Giảm Dung Lượng File PDF' }]} />
         <div style={{ textAlign: 'center', marginBottom: '30px' }}>
           <h2 style={{ fontSize: '2rem', fontWeight: '800', color: '#111827', marginBottom: '10px' }}>Giảm Dung Lượng File PDF</h2>
           <p style={{ color: '#6b7280' }}>Nén PDF bằng cách tối ưu hóa hình ảnh bên trong. Xử lý hoàn toàn trên trình duyệt.</p>
         </div>
 
         {!file ? (
-          <div onClick={() => fileInputRef.current?.click()} onDragOver={(e) => e.preventDefault()} onDrop={(e) => { e.preventDefault(); loadFile(e.dataTransfer.files[0]); }}
-            style={{ border: '3px dashed #cbd5e1', borderRadius: '16px', padding: '50px 40px', textAlign: 'center', backgroundColor: 'white', cursor: 'pointer' }}>
-            <div style={{ marginBottom: '16px', display: 'flex', justifyContent: 'center' }}><Package size={48} /></div>
-            <h3 style={{ fontSize: '1.25rem', fontWeight: '600', margin: '0 0 8px 0' }}>Kéo thả file PDF vào đây</h3>
-            <p style={{ color: '#94a3b8', margin: '0 0 20px 0' }}>hoặc nhấn để chọn file</p>
-            <span style={{ display: 'inline-block', backgroundColor: '#dc2626', color: 'white', padding: '12px 28px', borderRadius: '9999px', fontWeight: '600' }}>Chọn File PDF</span>
-            <input ref={fileInputRef} type="file" accept="application/pdf" onChange={(e) => loadFile(e.target.files[0])} style={{ display: 'none' }} />
-          </div>
+          <FileDropzone
+            onFilesSelected={(files) => loadFile(files[0])}
+            uploadLabel="Chọn File PDF"
+            icon={Package}
+          />
         ) : (
           <div style={cardStyle}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '20px', paddingBottom: '16px', borderBottom: '1px solid #e5e7eb' }}>
@@ -123,7 +132,7 @@ export default function CompressPdfTool() {
                 <strong style={{ color: '#111827' }}>{file.name}</strong>
                 <span style={{ color: '#6b7280', marginLeft: '12px' }}>({numPages} trang · {formatSize(originalSize)})</span>
               </div>
-              <button onClick={() => { setFile(null); setFileBytes(null); setCompressedSize(null); setDownloadUrl(null); }} style={{ padding: '8px 16px', border: '1px solid #d1d5db', borderRadius: '8px', background: 'white', cursor: 'pointer' }}>Đổi file</button>
+              <Button onClick={() => { setFile(null); setFileBytes(null); setCompressedSize(null); setDownloadUrl(null); }} variant="secondary" size="sm">Đổi file</Button>
             </div>
 
             <div style={{ marginBottom: '20px' }}>
@@ -160,6 +169,7 @@ export default function CompressPdfTool() {
           </div>
         )}
       </main>
+          <Footer />
     </div>
   );
 }

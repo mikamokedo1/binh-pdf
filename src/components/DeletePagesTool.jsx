@@ -1,10 +1,16 @@
 'use client';
 
-import { useState, useRef } from 'react';
+import { useState, useRef, useEffect } from 'react';
+import Header from './Header';
+import Footer from './Footer';
+import Button from './Button';
 import Link from 'next/link';
+import Breadcrumb from './Breadcrumb';
 import { Trash2, FileText, X } from 'lucide-react';
 import { PDFDocument } from 'pdf-lib';
 import { pdfjsLib } from '../pdfConfig';
+import { sharedPdfFile, setSharedPdfFile } from '../store';
+import FileDropzone from './FileDropzone';
 
 export default function DeletePagesTool() {
   const [file, setFile] = useState(null);
@@ -15,6 +21,15 @@ export default function DeletePagesTool() {
   const [isProcessing, setIsProcessing] = useState(false);
   
   const fileInputRef = useRef(null);
+
+  
+  useEffect(() => {
+    if (sharedPdfFile) {
+      const f = sharedPdfFile;
+      setSharedPdfFile(null);
+      handleFileChange({ target: { files: [f] } });
+    }
+  }, []);
 
   const handleFileChange = async (e) => {
     const selectedFile = e.target.files[0];
@@ -105,50 +120,23 @@ export default function DeletePagesTool() {
   };
 
   return (
-    <div style={{ maxWidth: '1200px', margin: '0 auto', padding: '2rem' }}>
-      <div style={{ marginBottom: '1rem' }}>
-        <Link href="/" style={{ textDecoration: 'none', color: '#0070f3', fontSize: '1.2rem' }}>
-          ⬅ Quay lại Trang chủ
-        </Link>
-      </div>
+    <div style={{ minHeight: '100vh', backgroundColor: '#fafbfc', fontFamily: 'sans-serif', display: 'flex', flexDirection: 'column' }}>
+      <Header />
+
+      <main style={{ maxWidth: '1200px', margin: '40px auto', padding: '0 20px', flex: 1, width: '100%' }}>
+      
       <h1 style={{ textAlign: 'center', marginBottom: '2rem', color: '#333', display: 'flex', justifyContent: 'center', alignItems: 'center', gap: '8px' }}><Trash2 size={32} /> Xóa Trang PDF</h1>
       
       {!file ? (
-        <div 
-          onClick={() => fileInputRef.current.click()}
-          style={{
-            border: '2px dashed #ccc',
-            borderRadius: '10px',
-            padding: '4rem 2rem',
-            textAlign: 'center',
-            cursor: 'pointer',
-            backgroundColor: '#f9f9f9',
-            transition: 'background-color 0.3s'
+        <FileDropzone 
+          onFilesSelected={(files) => {
+            const fakeEvent = { target: { files: [files[0]] } };
+            handleFileChange(fakeEvent);
           }}
-          onDragOver={(e) => { e.preventDefault(); e.currentTarget.style.backgroundColor = '#eef'; }}
-          onDragLeave={(e) => { e.currentTarget.style.backgroundColor = '#f9f9f9'; }}
-          onDrop={(e) => {
-            e.preventDefault();
-            e.currentTarget.style.backgroundColor = '#f9f9f9';
-            if (e.dataTransfer.files && e.dataTransfer.files.length > 0) {
-              const droppedFile = e.dataTransfer.files[0];
-              if (droppedFile.type === 'application/pdf') {
-                const fakeEvent = { target: { files: [droppedFile] } };
-                handleFileChange(fakeEvent);
-              }
-            }
-          }}
-        >
-          <input 
-            type="file" 
-            accept="application/pdf" 
-            ref={fileInputRef} 
-            style={{ display: 'none' }} 
-            onChange={handleFileChange}
-          />
-          <div style={{ marginBottom: '1rem', display: 'flex', justifyContent: 'center' }}><FileText size={48} /></div>
-          <h2 style={{ color: '#555' }}>Kéo thả file PDF vào đây hoặc Nhấp để chọn file</h2>
-        </div>
+          uploadLabel="Chọn File PDF"
+          variant="hero"
+          color="#d32f2f"
+        />
       ) : (
         <div>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '2rem', backgroundColor: '#fff3f3', padding: '1rem', borderRadius: '8px', border: '1px solid #ffcccc' }}>
@@ -246,6 +234,8 @@ export default function DeletePagesTool() {
           </div>
         </div>
       )}
+            </main>
+      <Footer />
     </div>
   );
 }

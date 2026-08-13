@@ -1,3 +1,4 @@
 "use client";
-import RotatePdfTool from '../../../components/RotatePdfTool';
+import dynamic from 'next/dynamic';
+const RotatePdfTool = dynamic(() => import('../../../components/RotatePdfTool'), { ssr: false });;
 export default function RotatePdfEditorPage() { return <RotatePdfTool />; }

@@ -1,8 +1,8 @@
 "use client";
 import { useRef, useState, useCallback } from 'react';
 import { useRouter } from 'next/navigation';
-import { setSharedPdfFile } from '../store';
-import { FileText, Upload } from 'lucide-react';
+import { setSharedPdfFile, setSharedPdfFiles } from '../store';
+import { FileText, Upload, ImageIcon } from 'lucide-react';
 
 /**
  * FileDropzone — Component kéo-thả file PDF dùng chung.
@@ -24,6 +24,11 @@ export default function FileDropzone({
   color = '#ef4444',
   uploadLabel = 'Chọn File PDF',
   variant = 'tool',
+  multiple = false,
+  accept = '.pdf,application/pdf',
+  dropzoneTitle = 'Kéo thả file PDF vào đây',
+  onFilesSelected,
+  icon: Icon = FileText,
 }) {
   const router = useRouter();
   const fileInputRef = useRef(null);
@@ -34,17 +39,33 @@ export default function FileDropzone({
   const isCallbackMode = typeof onFileLoad === 'function';
 
   // ---------- File processing ----------
-  const processFile = useCallback((file) => {
-    if (!file) return;
+  const processFiles = useCallback((filesList) => {
+    if (!filesList || filesList.length === 0) return;
 
-    const isPdf = file.type === 'application/pdf' || file.name.toLowerCase().endsWith('.pdf');
-    if (!isPdf) {
-      alert('Vui lòng chọn file PDF.');
+    const files = Array.from(filesList);
+    const acceptList = accept ? accept.split(',').map(s => s.trim().toLowerCase()) : [];
+    
+    const validFiles = files.filter(f => {
+      if (acceptList.length === 0) return true;
+      const fileType = f.type.toLowerCase();
+      const fileName = f.name.toLowerCase();
+      return acceptList.some(acc => {
+        if (acc.startsWith('.')) return fileName.endsWith(acc);
+        if (acc.endsWith('/*')) return fileType.startsWith(acc.replace('/*', ''));
+        return fileType === acc;
+      });
+    });
+    
+    if (validFiles.length === 0) {
+      alert('Định dạng file không được hỗ trợ.');
       return;
     }
 
-    if (isCallbackMode) {
+    if (typeof onFilesSelected === 'function') {
+      onFilesSelected(validFiles);
+    } else if (isCallbackMode) {
       // Callback mode: đọc file → trả Uint8Array
+      const file = validFiles[0];
       const reader = new FileReader();
       reader.onload = (event) => {
         onFileLoad(new Uint8Array(event.target.result), file.name);
@@ -53,12 +74,16 @@ export default function FileDropzone({
     } else {
       // Redirect mode: lưu store → chuyển trang
       setIsLoading(true);
-      setSharedPdfFile(file);
+      if (multiple) {
+        setSharedPdfFiles(validFiles);
+      } else {
+        setSharedPdfFile(validFiles[0]);
+      }
       setTimeout(() => {
         router.push(`/${toolId}/editor`);
       }, 400);
     }
-  }, [isCallbackMode, onFileLoad, router, toolId]);
+  }, [isCallbackMode, onFileLoad, router, toolId, multiple, accept]);
 
   // ---------- Drag handlers ----------
   const handleDragOver = useCallback((e) => {
@@ -91,14 +116,12 @@ export default function FileDropzone({
       setIsDragging(false);
     }
     if (isLoading) return;
-    const file = e.dataTransfer.files[0];
-    processFile(file);
-  }, [processFile, isLoading, variant]);
+    processFiles(e.dataTransfer.files);
+  }, [processFiles, isLoading, variant]);
 
   const handleFileChange = useCallback((e) => {
-    const file = e.target.files[0];
-    if (file) processFile(file);
-  }, [processFile]);
+    if (e.target.files.length > 0) processFiles(e.target.files);
+  }, [processFiles]);
 
   // ---------- Variant: editor (giống DropZone cũ) ----------
   if (variant === 'editor') {
@@ -111,7 +134,7 @@ export default function FileDropzone({
         onDrop={handleDrop}
       >
         <div className="drop-zone-inner">
-          <div className="drop-zone-icon"><FileText size={48} /></div>
+          <div className="drop-zone-icon"><Icon size={48} /></div>
           <h1 className="drop-zone-title">Mở File PDF</h1>
           <p className="drop-zone-subtitle">
             Kéo thả file PDF vào đây để bắt đầu chỉnh sửa văn bản,<br />
@@ -131,10 +154,11 @@ export default function FileDropzone({
           <input
             ref={fileInputRef}
             type="file"
-            accept="application/pdf"
+            accept={accept}
             onChange={handleFileChange}
             style={{ display: 'none' }}
             id="file-input"
+            multiple={multiple}
           />
         </div>
       </div>
@@ -147,7 +171,7 @@ export default function FileDropzone({
       <div className={`hero-dropzone loading`}>
         <div className="dropzone-loading">
           <div className="spinner-icon" />
-          <div className="dropzone-title">Đang đọc &amp; xử lý file PDF...</div>
+          <div className="dropzone-title">Đang đọc &amp; xử lý file...</div>
           <div className="dropzone-sub">Đang chuyển sang trang chỉnh sửa</div>
         </div>
       </div>
@@ -163,8 +187,8 @@ export default function FileDropzone({
       onDrop={handleDrop}
       onClick={() => !isLoading && fileInputRef.current?.click()}
     >
-      <div className="dropzone-icon"><FileText size={48} /></div>
-      <div className="dropzone-title">Kéo thả file PDF vào đây</div>
+      <div className="dropzone-icon"><Icon size={48} /></div>
+      <div className="dropzone-title">{dropzoneTitle}</div>
       <div className="dropzone-sub">hoặc nhấn để chọn từ máy tính</div>
       <div className="dropzone-btn">
         <Upload size={16} />
@@ -173,10 +197,11 @@ export default function FileDropzone({
       <input
         ref={fileInputRef}
         type="file"
-        accept="application/pdf"
+        accept={accept}
         onChange={handleFileChange}
         style={{ display: 'none' }}
         disabled={isLoading}
+        multiple={multiple}
       />
     </div>
   );

@@ -1,7 +1,9 @@
 import Link from 'next/link';
 import Header from './Header';
 import Footer from './Footer';
+import Breadcrumb from './Breadcrumb';
 import FileDropzone from './FileDropzone';
+import { ShieldCheck, Zap, Lock, ChevronDown, CheckCircle2 } from 'lucide-react';
 
 /**
  * ToolLandingPage — SEO Landing Page chuẩn cho mỗi công cụ PDF.
@@ -26,6 +28,9 @@ export default function ToolLandingPage({
   image,
   color = '#ef4444',
   uploadLabel = 'Chọn File PDF',
+  dropzoneTitle = 'Kéo thả file PDF vào đây',
+  accept = '.pdf,application/pdf',
+  multiple,
   steps = [],
   faqs = [],
   seoContent,
@@ -43,11 +48,9 @@ export default function ToolLandingPage({
       }}>
         <div style={{ maxWidth: '700px', margin: '0 auto' }}>
           {/* Breadcrumb */}
-          <nav style={{ marginBottom: '24px', fontSize: '0.85rem', color: '#94a3b8' }}>
-            <Link href="/" style={{ color: '#64748b', textDecoration: 'none' }}>Trang chủ</Link>
-            <span style={{ margin: '0 8px' }}>/</span>
-            <span style={{ color: '#0f172a', fontWeight: '600' }}>{title}</span>
-          </nav>
+          <div style={{ display: 'flex', justifyContent: 'center' }}>
+            <Breadcrumb items={[{ label: title }]} />
+          </div>
 
           <div style={{
             width: 80, height: 80, borderRadius: 20,
@@ -75,7 +78,7 @@ export default function ToolLandingPage({
           </p>
 
           {/* Functional Dropzone — handles file upload & redirect to editor */}
-          <FileDropzone variant="tool" toolId={toolId} color={color} uploadLabel={uploadLabel} />
+          <FileDropzone variant="tool" toolId={toolId} color={color} uploadLabel={uploadLabel} dropzoneTitle={dropzoneTitle} multiple={multiple ?? (toolId === 'merge-pdf' || toolId === 'jpg-to-pdf')} accept={accept} />
 
           {/* Trust bar */}
           <div style={{
