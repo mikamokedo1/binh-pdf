@@ -44,7 +44,7 @@ export default function CompressPdfTool() {
     setCompressedSize(null);
     setDownloadUrl(null);
     const buf = await f.arrayBuffer();
-    setFileBytes(new Uint8Array(buf));
+    setFileBytes(new Uint8Array(buf.slice(0)));
     const pdf = await pdfjsLib.getDocument({ data: buf }).promise;
     setNumPages(pdf.numPages);
   };
@@ -60,7 +60,7 @@ export default function CompressPdfTool() {
     setIsProcessing(true);
     try {
       const settings = qualitySettings[quality];
-      const srcPdf = await pdfjsLib.getDocument({ data: fileBytes }).promise;
+      const srcPdf = await pdfjsLib.getDocument({ data: fileBytes.slice() }).promise;
       const newPdf = await PDFDocument.create();
 
       for (let i = 1; i <= srcPdf.numPages; i++) {
