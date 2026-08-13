@@ -230,7 +230,10 @@ async function extractFontDescriptors(pdfBytes, pageIndex) {
           }
         }
 
-        const info = { bold: isBold, italic: isItalic, flags, weight, weightClass, fontName, fontFamily: realFontFamily };
+        const isSerif = (flags & 0x02) !== 0;       // bit 2 = Serif
+        const isFixedPitch = (flags & 0x01) !== 0;  // bit 1 = FixedPitch
+
+        const info = { bold: isBold, italic: isItalic, flags, weight, weightClass, fontName, fontFamily: realFontFamily, isSerif, isFixedPitch };
 
         if (baseFont) result[baseFont] = info;
         if (fontName && fontName !== baseFont) result[fontName] = info;
@@ -253,9 +256,85 @@ async function extractFontDescriptors(pdfBytes, pageIndex) {
  * @param {Object} page - PDF.js page proxy (after render started)
  * @param {Uint8Array} [pdfBytes] - raw PDF bytes for FontDescriptor reading
  * @param {number} [pageIndex] - 0-based page index
+ * @param {HTMLCanvasElement} [canvas] - rendered canvas for color sampling
+ * @param {number} [renderScale] - scale used for canvas rendering (default 1.5)
  * @returns {Promise<Array>} grouped text items with style info
  */
-export async function extractTextItems(page, pdfBytes, pageIndex) {
+
+/**
+ * Extract text colors from the PDF operator list.
+ * Reads fill color operators (rg, g, k, sc, scn) from the page's content stream
+ * and maps them to text show operators to determine each text item's color.
+ * Returns an array of hex color strings, one per text item.
+ */
+async function extractTextColors(page) {
+  const to255 = (v) => {
+    const n = Number(v);
+    if (isNaN(n)) return 0;
+    return Math.max(0, Math.min(255, Math.round(n * 255)));
+  };
+  const toHex = (v) => v.toString(16).padStart(2, '0');
+
+  try {
+    const ops = await page.getOperatorList();
+    const OPS = (await import('pdfjs-dist')).OPS;
+
+    let currentColor = '#000000';
+    const textColors = [];
+
+    const parseRGB = (a) => {
+      if (!a || a.length === 0) return null;
+      if (typeof a[0] === 'string' && a[0].startsWith('#')) return a[0];
+      if (typeof a[0] === 'number' && a.length >= 3) {
+        const r = to255(a[0]), g = to255(a[1]), b = to255(a[2]);
+        return `#${toHex(r)}${toHex(g)}${toHex(b)}`;
+      }
+      if (typeof a[0] === 'number' && a.length >= 1) {
+        const v = to255(a[0]);
+        return `#${toHex(v)}${toHex(v)}${toHex(v)}`;
+      }
+      return null;
+    };
+
+    for (let i = 0; i < ops.fnArray.length; i++) {
+      const fn = ops.fnArray[i];
+      const args = ops.argsArray[i];
+
+      if (fn === OPS.setFillRGBColor) {
+        currentColor = parseRGB(args) || currentColor;
+      } else if (fn === OPS.setFillGray) {
+        if (typeof args[0] === 'string' && args[0].startsWith('#')) {
+          currentColor = args[0];
+        } else {
+          const v = to255(args[0]);
+          currentColor = `#${toHex(v)}${toHex(v)}${toHex(v)}`;
+        }
+      } else if (fn === OPS.setFillCMYKColor) {
+        if (typeof args[0] === 'string' && args[0].startsWith('#')) {
+          currentColor = args[0];
+        } else {
+          const c = Number(args[0]) || 0, m = Number(args[1]) || 0;
+          const y = Number(args[2]) || 0, k = Number(args[3]) || 0;
+          const r = Math.max(0, Math.min(255, Math.round(255 * (1 - c) * (1 - k))));
+          const g = Math.max(0, Math.min(255, Math.round(255 * (1 - m) * (1 - k))));
+          const b = Math.max(0, Math.min(255, Math.round(255 * (1 - y) * (1 - k))));
+          currentColor = `#${toHex(r)}${toHex(g)}${toHex(b)}`;
+        }
+      } else if ((fn === OPS.setFillColor || fn === OPS.setFillColorN) && args) {
+        currentColor = parseRGB(args) || currentColor;
+      } else if (fn === OPS.showText || fn === OPS.showSpacedText) {
+        textColors.push(currentColor);
+      }
+    }
+
+    return textColors;
+  } catch (e) {
+    console.warn('Failed to extract text colors from operator list:', e);
+    return [];
+  }
+}
+
+export async function extractTextItems(page, pdfBytes, pageIndex, canvas, renderScale) {
   const baseViewport = page.getViewport({ scale: 1 });
   const textContent = await page.getTextContent();
 
@@ -294,54 +373,104 @@ export async function extractTextItems(page, pdfBytes, pageIndex) {
                   italic = italic || desc.italic;
                 }
 
-                // Detect font family: descriptor binary > font name > fallback
-                const detectedFamily = (desc?.fontFamily ? mapToStandardFont(desc.fontFamily) : null)
-                  || mapToStandardFont(name);
+                // Detect font family: descriptor binary > font name > flags-based fallback
+                const detectedFamily = (desc?.fontFamily ? mapToStandardFontWithFlags(desc.fontFamily, desc) : null)
+                  || mapToStandardFontWithFlags(name, desc);
 
                 fontInfoMap[fn] = { bold, italic, name, detectedFamily };
               } else {
-                fontInfoMap[fn] = { bold: isBoldFromName(fn), italic: isItalicFromName(fn), name: fn };
+                // fontObj is not available — try to detect family from the font key name
+                fontInfoMap[fn] = { bold: isBoldFromName(fn), italic: isItalicFromName(fn), name: fn, detectedFamily: mapToStandardFontWithFlags(fn, null) };
               }
               resolve();
             });
           } catch {
-            fontInfoMap[fn] = { bold: isBoldFromName(fn), italic: isItalicFromName(fn), name: fn };
+            fontInfoMap[fn] = { bold: isBoldFromName(fn), italic: isItalicFromName(fn), name: fn, detectedFamily: mapToStandardFontWithFlags(fn, null) };
             resolve();
           }
         })
     )
   );
 
-  const rawItems = textContent.items
-    .filter((item) => item.str && item.str.trim().length > 0 && item.transform && item.width > 0)
-    .map((item) => {
-      const [a, b, c, d, tx, ty] = item.transform;
-      const fontSize = Math.sqrt(c * c + d * d) || Math.abs(d) || 12;
-      const [viewX, viewY] = baseViewport.convertToViewportPoint(tx, ty);
-      const height = item.height || fontSize;
+  // Extract text colors from PDF operator list (reads directly from PDF stream)
+  const textColors = await extractTextColors(page);
 
-      // Use font ascent from styles to calculate correct top position.
-      // PDF positions text by baseline; the top of the text is at
-      // baseline - (fontSize * ascent), not baseline - fullHeight.
-      const style = textContent.styles?.[item.fontName];
-      const ascent = style?.ascent ?? 0.85;
-      const y = viewY - fontSize * ascent;
+  // Build color runs from operator list: consecutive ops with the same color
+  // are grouped into runs. Then items are proportionally mapped to these runs.
+  const colorRuns = [];
+  if (textColors.length > 0) {
+    let runColor = textColors[0];
+    let runCount = 1;
+    for (let i = 1; i < textColors.length; i++) {
+      if (textColors[i] === runColor) {
+        runCount++;
+      } else {
+        colorRuns.push({ color: runColor, count: runCount });
+        runColor = textColors[i];
+        runCount = 1;
+      }
+    }
+    colorRuns.push({ color: runColor, count: runCount });
+  }
 
-      const fi = fontInfoMap[item.fontName];
-      const bold = fi ? fi.bold : false;
-      const italic = fi ? fi.italic : false;
-      // Font family priority: font binary name > pdfjs style > heuristic > Arial
-      const cssFontFamily = style?.fontFamily || '';
-      const detectedFamily = fi?.detectedFamily
-        || mapFromCssFamily(cssFontFamily)
-        || 'Arial';
+  // Build a function to get color for a text item based on proportional position
+  const totalOps = textColors.length;
+  const visibleItems = textContent.items.filter(
+    (item) => item.str && item.str.trim() && item.transform && item.width && item.width > 0
+  );
+  const totalVisible = visibleItems.length;
 
-      return {
-        str: item.str, x: viewX, y,
-        width: item.width, height, fontSize,
-        fontName: item.fontName, bold, italic, detectedFamily,
-      };
+  const getColorForItem = (itemIndex) => {
+    if (totalOps === 0 || colorRuns.length === 0) return '#000000';
+    // Map item index proportionally to operator index
+    const opIndex = Math.round((itemIndex / Math.max(totalVisible - 1, 1)) * (totalOps - 1));
+    // Find which color run this op falls into
+    let cumulative = 0;
+    for (const run of colorRuns) {
+      cumulative += run.count;
+      if (opIndex < cumulative) return run.color;
+    }
+    return colorRuns[colorRuns.length - 1].color;
+  };
+
+  // Process text items
+  const rawItems = [];
+  let visibleIndex = 0;
+
+  for (const item of textContent.items) {
+    if (!item.str || !item.str.trim() || !item.transform || !item.width || item.width <= 0) continue;
+
+    const [a, b, c, d, tx, ty] = item.transform;
+    const fontSize = Math.sqrt(c * c + d * d) || Math.abs(d) || 12;
+    const [viewX, viewY] = baseViewport.convertToViewportPoint(tx, ty);
+
+    const style = textContent.styles?.[item.fontName];
+    const ascent = style?.ascent ?? 0.85;
+    const descent = style?.descent ?? -0.15;
+
+    const visualAscent = Math.min(ascent, 0.85);
+    const y = viewY - fontSize * visualAscent;
+    const height = fontSize * (visualAscent + Math.abs(descent));
+
+    const fi = fontInfoMap[item.fontName];
+    const bold = fi ? fi.bold : false;
+    const italic = fi ? fi.italic : false;
+    const cssFontFamily = style?.fontFamily || '';
+    const detectedFamily = fi?.detectedFamily
+      || mapToStandardFontWithFlags(fi?.name || item.fontName, null)
+      || mapFromCssFamily(cssFontFamily)
+      || 'Arial';
+
+    const color = getColorForItem(visibleIndex);
+    visibleIndex++;
+
+    rawItems.push({
+      str: item.str, x: viewX, y,
+      width: item.width, height, fontSize,
+      fontName: item.fontName, bold, italic, detectedFamily,
+      color,
     });
+  }
 
   return groupItems(rawItems);
 }
@@ -382,28 +511,118 @@ function isItalicFromName(name) {
 
 // ── Font mapping ───────────────────────────────────────
 
-// Map a real font name (from font binary or PDF) to a standard web font
+/**
+ * Normalize a PDF font name into a CSS-friendly font family name.
+ * - Strips subset prefix: "ABCDEF+CenturySchoolbook" → "CenturySchoolbook"
+ * - Removes style suffixes: "CenturySchoolbook-Bold" → "CenturySchoolbook"
+ * - Inserts spaces in CamelCase: "CenturySchoolbook" → "Century Schoolbook"
+ */
+function normalizeFontName(name) {
+  if (!name) return '';
+  // 1. Strip PDF subset prefix (e.g. "ABCDEF+")
+  let cleaned = name.replace(/^[A-Z]{6}\+/, '');
+  // 2. Remove style suffixes (-Bold, -Italic, -BoldItalic, -Regular, -Light, -Medium, etc.)
+  cleaned = cleaned.replace(/-(Bold|Italic|BoldItalic|Regular|Light|Medium|SemiBold|ExtraBold|Black|Thin|Heavy|Condensed|Narrow|Book|Roman|Oblique|Demi)(Italic|MT)?$/i, '');
+  // 3. Insert spaces between CamelCase boundaries (e.g. CenturySchoolbook → Century Schoolbook)
+  //    But don't split well-known names like "DejaVu" or single-word names
+  cleaned = cleaned.replace(/([a-z])([A-Z])/g, '$1 $2');
+  // Also handle sequences like "ITC" or "PT" followed by lowercase
+  cleaned = cleaned.replace(/([A-Z]+)([A-Z][a-z])/g, '$1 $2');
+  return cleaned.trim();
+}
+
+// Map a real font name (from font binary or PDF) to a clean font family name.
+// Returns just the primary font name, not a CSS font stack.
 function mapToStandardFont(name) {
   if (!name) return '';
+
+  const cleaned = normalizeFontName(name);
+  if (!cleaned) return '';
+
+  // If the cleaned name IS already a web-safe font, just return it
+  if (isWebSafeFont(cleaned)) return cleaned;
+
+  // Classify the font to determine a web-safe equivalent
+  const category = classifyFont(cleaned);
+
+  // Return the cleaned original name — it may be installed on the system
+  // The category helps TextBlock add proper CSS fallback later
+  return cleaned;
+}
+
+/**
+ * Classify a font name into serif, sans-serif, or monospace based on name patterns.
+ * Returns 'serif', 'sans-serif', or 'monospace'.
+ */
+function classifyFont(name) {
   const n = name.toLowerCase();
-  // Serif fonts
-  if (/times|roman/i.test(n) && !/sans/i.test(n)) return 'Times New Roman';
-  if (/georgia/i.test(n)) return 'Georgia';
-  if (/palatino|book antiqua/i.test(n)) return 'Georgia';
-  if (/garamond/i.test(n)) return 'Georgia';
-  // Monospace fonts
-  if (/courier|mono|consolas|menlo|lucida\s*console/i.test(n)) return 'Courier New';
-  // Sans-serif fonts
-  if (/arial/i.test(n)) return 'Arial';
-  if (/helvetica/i.test(n)) return 'Helvetica';
-  if (/verdana/i.test(n)) return 'Verdana';
-  if (/tahoma/i.test(n)) return 'Arial';
-  if (/calibri|segoe/i.test(n)) return 'Arial';
-  if (/roboto|noto|open\s*sans|lato|inter/i.test(n)) return 'Arial';
-  // CIDFont or generic names → empty (let caller decide fallback)
-  if (/^cidfont/i.test(n)) return '';
-  // Default: return the name itself if it looks like a real font name
-  return name;
+
+  // ── Monospace ──
+  if (/courier|mono|consolas|menlo|lucida\s*console|source\s*code|fira\s*code|jetbrains|inconsolata|monaco|andale/i.test(n)) {
+    return 'monospace';
+  }
+
+  // ── Serif ──
+  if (/times|roman/i.test(n) && !/sans/i.test(n)) return 'serif';
+  if (/georgia|palatino|book\s*antiqua|garamond/i.test(n)) return 'serif';
+  if (/century\s*schoolbook|schoolbook|bookman|itc\s*bookman/i.test(n)) return 'serif';
+  if (/cambria|constantia|baskerville|minion|caslon/i.test(n)) return 'serif';
+  if (/bodoni|didot|sabon|utopia|charter|cochin/i.test(n)) return 'serif';
+  if (/sitka|perpetua|rockwell|clarendon/i.test(n)) return 'serif';
+  if (/new\s*century|lucida\s*bright/i.test(n)) return 'serif';
+  if (/dejavu\s*serif|liberation\s*serif|noto\s*serif/i.test(n)) return 'serif';
+  if (/source\s*serif|pt\s*serif|merriweather|lora/i.test(n)) return 'serif';
+  if (/playfair|crimson/i.test(n)) return 'serif';
+
+  // ── Sans-serif ──
+  if (/arial|helvetica|verdana|tahoma|calibri|segoe/i.test(n)) return 'sans-serif';
+  if (/roboto|noto\s*sans|open\s*sans|lato|inter/i.test(n)) return 'sans-serif';
+  if (/trebuchet|century\s*gothic|franklin\s*gothic|futura/i.test(n)) return 'sans-serif';
+  if (/gill\s*sans|optima|candara|corbel|myriad/i.test(n)) return 'sans-serif';
+  if (/dejavu\s*sans|liberation\s*sans|frutiger|univers|avenir/i.test(n)) return 'sans-serif';
+  if (/proxima\s*nova|montserrat|raleway|poppins|nunito/i.test(n)) return 'sans-serif';
+  if (/source\s*sans|pt\s*sans|ubuntu|barlow|mulish|manrope|work\s*sans/i.test(n)) return 'sans-serif';
+
+  // Unknown — return null (let caller use flags or default)
+  return null;
+}
+
+/**
+ * Enhanced font mapping that uses PDF FontDescriptor flags as fallback
+ * when the font category can't be determined from the name alone.
+ */
+function mapToStandardFontWithFlags(name, desc) {
+  if (!name) return '';
+
+  const cleaned = normalizeFontName(name);
+  if (!cleaned) return '';
+
+  // If it's already a web-safe font, return as-is
+  if (isWebSafeFont(cleaned)) return cleaned;
+
+  // Try to classify by name first
+  let category = classifyFont(cleaned);
+
+  // If name-based classification failed, use PDF FontDescriptor flags
+  if (!category && desc) {
+    if (desc.isFixedPitch) category = 'monospace';
+    else if (desc.isSerif) category = 'serif';
+    else category = 'sans-serif';
+  }
+
+  // Return the cleaned original name — TextBlock will add CSS fallback
+  return cleaned;
+}
+
+// Check if a font name is a web-safe font that browsers can render
+// Normalizes by removing spaces so 'CenturySchoolbook' matches 'Century Schoolbook'
+function isWebSafeFont(name) {
+  const webSafe = new Set([
+    'arial', 'helvetica', 'verdana', 'tahoma', 'trebuchetms',
+    'timesnewroman', 'georgia', 'palatinolinotype', 'garamond',
+    'couriernew', 'lucidaconsole', 'centuryschoolbook',
+  ]);
+  return webSafe.has(name.toLowerCase().replace(/\s+/g, ''));
 }
 
 // Map CSS generic font family (from pdfjs textContent.styles) to web font
@@ -467,15 +686,21 @@ function mergeGroup(items) {
   const maxX = Math.max(...items.map((i) => i.x + i.width));
   const maxY = Math.max(...items.map((i) => i.y + i.height));
 
+  // Add a buffer for the last character's glyph overhang (advance width
+  // from PDF.js doesn't include the final character's right-side bearing).
+  // Serif fonts like Century Schoolbook need more padding due to wider glyphs.
+  const glyphPadding = (items[0].fontSize || 14) * 0.3;
+
   return {
     id: generateId(),
     str, x, y,
-    width: Math.max(maxX - x, 20),
+    width: Math.max(maxX - x, 20) + glyphPadding,
     height: Math.max(maxY - y, items[0].fontSize || 14),
     fontSize: items[0].fontSize || 14,
     fontName: items[0].fontName,
     bold: items[0].bold || false,
     italic: items[0].italic || false,
     detectedFamily: items[0].detectedFamily || 'Arial',
+    color: items[0].color || '#000000',
   };
 }

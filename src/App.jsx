@@ -319,7 +319,7 @@ export default function App() {
       // Extract text (only if not already extracted for this page)
       if (!extractedText[currentPage]) {
         try {
-          const items = await extractTextItems(page, pdfBytes, currentPage - 1);
+          const items = await extractTextItems(page, pdfBytes, currentPage - 1, canvas, scale);
           if (!cancelled) {
             setExtractedText((prev) => ({ ...prev, [currentPage]: items }));
           }
@@ -365,7 +365,7 @@ export default function App() {
         text: item.str,
         fontSize: item.fontSize,
         fontFamily: item.detectedFamily || 'Arial',
-        color: '#000000',
+        color: item.color || '#000000',
         bold: item.bold || false,
         italic: item.italic || false,
       };

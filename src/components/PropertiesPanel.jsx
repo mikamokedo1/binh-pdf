@@ -417,9 +417,18 @@ export default function PropertiesPanel({
                 value={selectedBlock.fontFamily}
                 onChange={(e) => onUpdate(selectedBlock.id, { fontFamily: e.target.value })}
               >
-                {FONT_OPTIONS.map((f) => (
-                  <option key={f} value={f}>{f}</option>
-                ))}
+              {(() => {
+                  // Ensure the currently detected font appears in the dropdown even if not in FONT_OPTIONS
+                  const currentFont = selectedBlock.fontFamily;
+                  // Extract the primary font name from a CSS font stack (e.g. "Century Schoolbook, Georgia, serif" → "Century Schoolbook")
+                  const primaryFont = currentFont?.split(',')[0]?.trim().replace(/^["']|["']$/g, '') || '';
+                  const options = FONT_OPTIONS.includes(primaryFont) || !primaryFont
+                    ? FONT_OPTIONS
+                    : [primaryFont, ...FONT_OPTIONS];
+                  return options.map((f) => (
+                    <option key={f} value={f}>{f}</option>
+                  ));
+                })()}
               </select>
             </div>
 

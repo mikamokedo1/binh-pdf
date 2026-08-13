@@ -22,12 +22,18 @@ export const DEFAULT_TEXT_PROPS = {
 
 export const FONT_OPTIONS = [
   'Arial',
+  'Calibri',
+  'Cambria',
+  'Century Schoolbook',
+  'Courier',
+  'Courier New',
+  'Georgia',
   'Helvetica',
+  'Palatino Linotype',
+  'Tahoma',
   'Times New Roman',
   'Times-Roman',
-  'Courier New',
-  'Courier',
-  'Georgia',
+  'Trebuchet MS',
   'Verdana',
 ];
 

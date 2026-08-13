@@ -123,9 +123,26 @@ export default function TextBlock({
     height: `${block.height * scale}px`,
   };
 
+  // Build CSS font-family with fallback based on font category
+  const buildFontStack = (fontName) => {
+    if (!fontName) return 'Arial, sans-serif';
+    const n = fontName.toLowerCase();
+    // Detect serif fonts
+    if (/times|roman|georgia|palatino|garamond|schoolbook|bookman|cambria|baskerville|bodoni|caslon|didot|minion|charter|cochin|perpetua|rockwell|clarendon|merriweather|lora|playfair|crimson|constantia|sitka|sabon|utopia|century(?!\s*gothic)/i.test(n)
+      && !/sans/i.test(n)) {
+      return `"${fontName}", Georgia, serif`;
+    }
+    // Detect monospace fonts
+    if (/courier|mono|consolas|menlo|source\s*code|fira\s*code|jetbrains|inconsolata|monaco/i.test(n)) {
+      return `"${fontName}", "Courier New", monospace`;
+    }
+    // Sans-serif default
+    return `"${fontName}", Arial, sans-serif`;
+  };
+
   const textStyle = {
     fontSize: `${block.fontSize * scale}px`,
-    fontFamily: block.fontFamily,
+    fontFamily: buildFontStack(block.fontFamily),
     color: block.color,
     fontWeight: block.bold ? 'bold' : 'normal',
     fontStyle: block.italic ? 'italic' : 'normal',
