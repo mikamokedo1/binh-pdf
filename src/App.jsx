@@ -360,14 +360,18 @@ export default function App() {
         extractedItemId: item.id, // link back to extracted item for undo support
         x: item.x,
         y: item.y,
-        width: item.width + 20, // slight extra width for editing room
+        width: item.width, // exactly match the bounding box
         height: item.height,
         text: item.str,
         fontSize: item.fontSize,
         fontFamily: item.detectedFamily || 'Arial',
+        cssFontFamily: item.cssFontFamily || '',
+        originalFontFamily: item.detectedFamily || 'Arial',
         color: item.color || '#000000',
         bold: item.bold || false,
         italic: item.italic || false,
+        ascent: item.ascent,
+        visualAscent: item.visualAscent,
       };
 
       setCurrentEdits((prev) => ({
@@ -994,12 +998,16 @@ export default function App() {
 
       // Measure text widths for positioning
       const beforeWidth = before
-        ? measureTextWidth(before, block.fontSize, block.fontFamily, block.bold, block.italic)
+        ? measureTextWidth(
+            before, block.fontSize, block.fontFamily, block.bold, block.italic,
+            block.fontFamily === block.originalFontFamily ? block.cssFontFamily : ''
+          )
         : 0;
       const selectedWidth = measureTextWidth(
         selected, block.fontSize, block.fontFamily,
         property === 'bold' ? value : block.bold,
-        property === 'italic' ? value : block.italic
+        property === 'italic' ? value : block.italic,
+        block.fontFamily === block.originalFontFamily ? block.cssFontFamily : ''
       );
 
       const newBlocks = [];
@@ -1026,7 +1034,10 @@ export default function App() {
 
       // Block AFTER the selection
       if (after) {
-        const afterWidth = measureTextWidth(after, block.fontSize, block.fontFamily, block.bold, block.italic);
+        const afterWidth = measureTextWidth(
+          after, block.fontSize, block.fontFamily, block.bold, block.italic,
+          block.fontFamily === block.originalFontFamily ? block.cssFontFamily : ''
+        );
         newBlocks.push({
           ...block,
           id: generateId(),
@@ -1223,6 +1234,26 @@ export default function App() {
     : null;
 
   // ==========================================
+  // Unsaved changes protection
+  // ==========================================
+  const totalEdits = Object.values(pageEdits).reduce(
+    (acc, e) =>
+      acc + (e.textBlocks?.length || 0) + (e.whiteoutBlocks?.length || 0) + (e.drawPaths?.length || 0) + (e.imageBlocks?.length || 0) + (e.highlightBlocks?.length || 0),
+    0
+  );
+
+  useEffect(() => {
+    const handleBeforeUnload = (e) => {
+      if (totalEdits > 0) {
+        e.preventDefault();
+        e.returnValue = '';
+      }
+    };
+    window.addEventListener('beforeunload', handleBeforeUnload);
+    return () => window.removeEventListener('beforeunload', handleBeforeUnload);
+  }, [totalEdits]);
+
+  // ==========================================
   // Render — Empty State
   // ==========================================
   if (!pdfDoc) {
@@ -1242,12 +1273,6 @@ export default function App() {
 
   const dim = pageDimensions[currentPage];
   const renderScale = dim?.renderScale || 1.5;
-
-  const totalEdits = Object.values(pageEdits).reduce(
-    (acc, e) =>
-      acc + (e.textBlocks?.length || 0) + (e.whiteoutBlocks?.length || 0) + (e.drawPaths?.length || 0) + (e.imageBlocks?.length || 0) + (e.highlightBlocks?.length || 0),
-    0
-  );
 
   // ==========================================
   // Render — Editor

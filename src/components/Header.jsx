@@ -6,10 +6,10 @@ export default function Header() {
       <div className="navbar-inner">
         <Link href="/" className="navbar-brand">
           <img
-            src="/favicon.jpg"
+            src="/favicon.svg"
             alt="SuaPDF"
             className="navbar-brand-icon"
-            style={{ width: 36, height: 36, borderRadius: 10, objectFit: 'cover' }}
+            style={{ width: 36, height: 36, borderRadius: 10, objectFit: 'contain' }}
           />
           SuaPDF
         </Link>

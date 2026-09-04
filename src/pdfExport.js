@@ -1,4 +1,4 @@
-import { PDFDocument, rgb, StandardFonts, PDFString, PDFName } from 'pdf-lib';
+import { PDFDocument, rgb, StandardFonts, PDFString, PDFName, setCharacterSpacing } from 'pdf-lib';
 import fontkit from '@pdf-lib/fontkit';
 
 // ── Custom font paths (served from /public) ────────────
@@ -129,7 +129,8 @@ export async function exportPdf(originalBytes, pageEdits, pageDimensions) {
 
         const fontSize = tb.fontSize * scaleY;
         const x = tb.x * scaleX;
-        const baseY = pdfHeight - (tb.y * scaleY) - fontSize;
+        // Textarea visually places the first line's baseline around 0.85em from the top 
+        const baseY = pdfHeight - (tb.y * scaleY) - (fontSize * 0.85);
         const color = hexToRgb(tb.color);
 
         const lines = tb.text.split('\n');
@@ -137,7 +138,8 @@ export async function exportPdf(originalBytes, pageEdits, pageDimensions) {
           const line = lines[i];
           if (!line) continue;
 
-          const y = baseY - (i * fontSize * 1.2);
+          // line spacing is 1.0
+          const y = baseY - (i * fontSize * 1.0);
 
           // Pick font: standard for ASCII, custom for Unicode
           let font;
@@ -147,7 +149,13 @@ export async function exportPdf(originalBytes, pageEdits, pageDimensions) {
             font = await getCustomFont(tb.bold, tb.italic);
           }
 
+          if (tb.letterSpacing) {
+            page.pushOperators(setCharacterSpacing(tb.letterSpacing * scaleX));
+          }
           page.drawText(line, { x, y, size: fontSize, font, color, opacity: tb.opacity !== undefined ? tb.opacity : 1 });
+          if (tb.letterSpacing) {
+            page.pushOperators(setCharacterSpacing(0));
+          }
         }
       }
     }

@@ -8,10 +8,10 @@ export default function Footer() {
           <div className="footer-col brand-col">
             <Link href="/" className="navbar-brand" style={{ marginBottom: 12 }}>
               <img
-                src="/favicon.jpg"
+                src="/favicon.svg"
                 alt="SuaPDF"
                 className="navbar-brand-icon"
-                style={{ width: 32, height: 32, borderRadius: 8, objectFit: 'cover' }}
+                style={{ width: 32, height: 32, borderRadius: 8, objectFit: 'contain' }}
               />
               SuaPDF
             </Link>
@@ -47,8 +47,8 @@ export default function Footer() {
             <ul>
               <li><Link href="/#features">Tính năng nổi bật</Link></li>
               <li><a href="mailto:support@suapdf.com">Liên hệ hỗ trợ</a></li>
-              <li><Link href="/">Chính sách bảo mật</Link></li>
-              <li><Link href="/">Điều khoản sử dụng</Link></li>
+              <li><Link href="/chinh-sach-bao-mat">Chính sách bảo mật</Link></li>
+              <li><Link href="/dieu-khoan-su-dung">Điều khoản sử dụng</Link></li>
             </ul>
           </div>
         </div>

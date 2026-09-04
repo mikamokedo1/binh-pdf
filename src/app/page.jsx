@@ -121,7 +121,7 @@ export default function Home() {
               <Link href={tool.path} key={tool.id} className="tool-card" style={{ '--card-color': tool.color }}>
                 <div style={{ position: 'absolute', top: 0, left: 0, right: 0, height: '3px', background: `linear-gradient(90deg, ${tool.color}, ${tool.color}88)`, opacity: 0, transition: 'opacity 0.3s' }} className="tool-card-bar" />
                 <div className="tool-card-icon" style={{ backgroundColor: tool.bg }}>
-                  <img src={tool.image} alt={tool.title} style={{ width: 40, height: 40, borderRadius: 8, objectFit: 'cover' }} />
+                  <img src={tool.image} alt={tool.title} width={40} height={40} loading="lazy" style={{ width: 40, height: 40, borderRadius: 8, objectFit: 'cover' }} />
                 </div>
                 <h3>{tool.title}</h3>
                 <p>{tool.description}</p>

@@ -529,9 +529,18 @@ body {
   box-shadow: 0 0 12px rgba(124, 106, 255, 0.2);
 }
 
+.text-block-inner:focus-within {
+  background: rgba(124, 106, 255, 0.05);
+}
+
 .text-block-content {
-  width: 100%;
-  height: 100%;
+  position: absolute;
+  top: -0.3em;
+  left: -0.1em;
+  width: calc(100% + 0.2em);
+  height: calc(100% + 0.6em);
+  padding: 0.3em 0.1em;
+  box-sizing: border-box;
   border: none;
   background: transparent;
   resize: none;
@@ -540,13 +549,10 @@ body {
   color: #000;
   overflow: hidden;
   cursor: text;
-  line-height: 1.2;
-  padding: 0;
+  line-height: 1.0;
   margin: 0;
-}
-
-.text-block-content:focus {
-  background: rgba(124, 106, 255, 0.05);
+  white-space: pre-wrap;
+  word-break: break-word;
 }
 
 .text-block .delete-btn {

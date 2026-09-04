@@ -1,5 +1,6 @@
 import { useState, useRef, useCallback, useEffect } from 'react';
 import { GripVertical, X } from 'lucide-react';
+import { buildFontStack } from '../constants';
 
 export default function TextBlock({
   block,
@@ -112,7 +113,9 @@ export default function TextBlock({
     if (textRef.current) {
       textRef.current.style.height = 'auto';
       const newH = textRef.current.scrollHeight;
-      onUpdate(block.id, { text: e.target.value, height: newH / scale });
+      // Subtract vertical padding (0.6em = 0.6 * fontSize * scale) to keep bounding box tight
+      const paddingPixels = 0.6 * block.fontSize * scale;
+      onUpdate(block.id, { text: e.target.value, height: (newH - paddingPixels) / scale });
     }
   };
 
@@ -123,30 +126,16 @@ export default function TextBlock({
     height: `${block.height * scale}px`,
   };
 
-  // Build CSS font-family with fallback based on font category
-  const buildFontStack = (fontName) => {
-    if (!fontName) return 'Arial, sans-serif';
-    const n = fontName.toLowerCase();
-    // Detect serif fonts
-    if (/times|roman|georgia|palatino|garamond|schoolbook|bookman|cambria|baskerville|bodoni|caslon|didot|minion|charter|cochin|perpetua|rockwell|clarendon|merriweather|lora|playfair|crimson|constantia|sitka|sabon|utopia|century(?!\s*gothic)/i.test(n)
-      && !/sans/i.test(n)) {
-      return `"${fontName}", Georgia, serif`;
-    }
-    // Detect monospace fonts
-    if (/courier|mono|consolas|menlo|source\s*code|fira\s*code|jetbrains|inconsolata|monaco/i.test(n)) {
-      return `"${fontName}", "Courier New", monospace`;
-    }
-    // Sans-serif default
-    return `"${fontName}", Arial, sans-serif`;
-  };
+
 
   const textStyle = {
     fontSize: `${block.fontSize * scale}px`,
-    fontFamily: buildFontStack(block.fontFamily),
+    fontFamily: buildFontStack(block.fontFamily, block.fontFamily === block.originalFontFamily ? block.cssFontFamily : ''),
     color: block.color,
     fontWeight: block.bold ? 'bold' : 'normal',
     fontStyle: block.italic ? 'italic' : 'normal',
     opacity: block.opacity !== undefined ? block.opacity : 1,
+    letterSpacing: block.letterSpacing ? `${block.letterSpacing * scale}px` : 'normal',
   };
 
   return (

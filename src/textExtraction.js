@@ -441,16 +441,19 @@ export async function extractTextItems(page, pdfBytes, pageIndex, canvas, render
     if (!item.str || !item.str.trim() || !item.transform || !item.width || item.width <= 0) continue;
 
     const [a, b, c, d, tx, ty] = item.transform;
-    const fontSize = Math.sqrt(c * c + d * d) || Math.abs(d) || 12;
+    let fontSize = Math.sqrt(c * c + d * d) || Math.abs(d) || 12;
+    fontSize = Math.round(fontSize); // Làm tròn kích thước font để loại bỏ số thập phân (ví dụ 11.2 -> 11)
     const [viewX, viewY] = baseViewport.convertToViewportPoint(tx, ty);
 
     const style = textContent.styles?.[item.fontName];
     const ascent = style?.ascent ?? 0.85;
     const descent = style?.descent ?? -0.15;
 
-    const visualAscent = Math.min(ascent, 0.85);
+    // Use a fixed visual ascent of 0.85 to perfectly round-trip with pdfExport.js
+    // and to match HTML textarea rendering.
+    const visualAscent = 0.85;
     const y = viewY - fontSize * visualAscent;
-    const height = fontSize * (visualAscent + Math.abs(descent));
+    const height = fontSize; // standard 1.0em height
 
     const fi = fontInfoMap[item.fontName];
     const bold = fi ? fi.bold : false;
@@ -468,7 +471,8 @@ export async function extractTextItems(page, pdfBytes, pageIndex, canvas, render
       str: item.str, x: viewX, y,
       width: item.width, height, fontSize,
       fontName: item.fontName, bold, italic, detectedFamily,
-      color,
+      cssFontFamily,
+      color, ascent, visualAscent,
     });
   }
 
@@ -675,10 +679,27 @@ function groupItems(items) {
 
 function mergeGroup(items) {
   let str = items[0].str;
+  let totalGap = 0;
+  let gapCount = 0;
+
   for (let i = 1; i < items.length; i++) {
     const gap = items[i].x - (items[i - 1].x + items[i - 1].width);
-    if (gap > items[0].fontSize * 0.15) str += ' ';
+    if (gap > items[0].fontSize * 0.15) {
+      str += ' ';
+    } else {
+      totalGap += gap;
+      gapCount++;
+    }
     str += items[i].str;
+  }
+
+  let letterSpacing = 0;
+  if (gapCount > 0) {
+    // Làm tròn 1 chữ số thập phân, bỏ qua sai số quá nhỏ
+    letterSpacing = Math.round((totalGap / gapCount) * 10) / 10;
+    // Do not allow negative letter-spacing because browser fonts already have their own kerning.
+    // Applying PDF kerning as negative letter-spacing squishes the text too much.
+    if (letterSpacing < 0.2) letterSpacing = 0;
   }
 
   const x = Math.min(...items.map((i) => i.x));
@@ -686,21 +707,18 @@ function mergeGroup(items) {
   const maxX = Math.max(...items.map((i) => i.x + i.width));
   const maxY = Math.max(...items.map((i) => i.y + i.height));
 
-  // Add a buffer for the last character's glyph overhang (advance width
-  // from PDF.js doesn't include the final character's right-side bearing).
-  // Serif fonts like Century Schoolbook need more padding due to wider glyphs.
-  const glyphPadding = (items[0].fontSize || 14) * 0.3;
-
   return {
     id: generateId(),
     str, x, y,
-    width: Math.max(maxX - x, 20) + glyphPadding,
-    height: Math.max(maxY - y, items[0].fontSize || 14),
+    width: Math.max(maxX - x, 4),
+    height: items[0].fontSize || 14,
     fontSize: items[0].fontSize || 14,
     fontName: items[0].fontName,
     bold: items[0].bold || false,
     italic: items[0].italic || false,
     detectedFamily: items[0].detectedFamily || 'Arial',
+    cssFontFamily: items[0].cssFontFamily || '',
     color: items[0].color || '#000000',
+    letterSpacing: letterSpacing || 0,
   };
 }

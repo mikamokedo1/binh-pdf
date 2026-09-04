@@ -68,7 +68,7 @@ export default function ToolLandingPage({
             }}
           >
             {image ? (
-              <img src={image} alt={title} style={{ width: 64, height: 64, borderRadius: 12, objectFit: "cover" }} />
+              <img src={image} alt={title} width={64} height={64} style={{ width: 64, height: 64, borderRadius: 12, objectFit: "cover" }} />
             ) : (
               <span style={{ fontSize: 36 }}>{icon}</span>
             )}

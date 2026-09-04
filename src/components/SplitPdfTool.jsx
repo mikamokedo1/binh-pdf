@@ -11,6 +11,8 @@ import { pdfjsLib } from '../pdfConfig';
 import { sharedPdfFile, setSharedPdfFile } from '../store';
 import { Scissors, Ruler, Pin } from 'lucide-react';
 
+import JSZip from 'jszip';
+
 export default function SplitPdfTool() {
   const [file, setFile] = useState(null);
   const [fileBytes, setFileBytes] = useState(null);
@@ -74,13 +76,14 @@ export default function SplitPdfTool() {
       const arrayBuffer = await file.arrayBuffer();
       const originalPdf = await PDFDocument.load(arrayBuffer);
       const total = originalPdf.getPageCount();
+      const generatedFiles = [];
 
       const createPdf = async (indices, name) => {
         const newPdf = await PDFDocument.create();
         const copied = await newPdf.copyPages(originalPdf, indices);
         copied.forEach((p) => newPdf.addPage(p));
         const bytes = await newPdf.save();
-        downloadPdf(bytes, name);
+        generatedFiles.push({ name, bytes });
       };
 
       if (splitMode === 'range') {
@@ -113,6 +116,32 @@ export default function SplitPdfTool() {
             await createPdf([p - 1], `trang_${p}.pdf`);
           }
         }
+      }
+
+      if (generatedFiles.length === 0) {
+        alert('Không có trang nào phù hợp để tách. Vui lòng kiểm tra lại phạm vi trang.');
+        return;
+      }
+
+      if (generatedFiles.length === 1) {
+        // Chỉ 1 file thì tải trực tiếp PDF
+        downloadPdf(generatedFiles[0].bytes, generatedFiles[0].name);
+      } else {
+        // Nhiều file thì nén ZIP tải 1 lần
+        const zip = new JSZip();
+        for (const item of generatedFiles) {
+          zip.file(item.name, item.bytes);
+        }
+        const zipBlob = await zip.generateAsync({ type: 'blob' });
+        const url = URL.createObjectURL(zipBlob);
+        const a = document.createElement('a');
+        a.href = url;
+        const baseName = file.name.replace(/\.pdf$/i, '');
+        a.download = `${baseName}-tach-trang.zip`;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        URL.revokeObjectURL(url);
       }
     } catch (err) {
       console.error(err);

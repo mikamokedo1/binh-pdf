@@ -92,8 +92,9 @@ export default function PdfToJpgTool() {
       const selectedArray = Array.from(selectedPages).sort((a, b) => a - b);
       const ext = format === 'image/jpeg' ? 'jpg' : 'png';
       
-      for (const pageIndex of selectedArray) {
-        const pageNum = pageIndex + 1;
+      if (selectedArray.length === 1) {
+        // Chỉ 1 trang: tải trực tiếp file ảnh
+        const pageNum = selectedArray[0] + 1;
         const page = await pdfRef.getPage(pageNum);
         const viewport = page.getViewport({ scale: parseFloat(scale) });
         
@@ -102,19 +103,51 @@ export default function PdfToJpgTool() {
         canvas.height = viewport.height;
         canvas.width = viewport.width;
         
-        // If JPEG, fill white background first (PDFs are often transparent)
         if (format === 'image/jpeg') {
           context.fillStyle = '#ffffff';
           context.fillRect(0, 0, canvas.width, canvas.height);
         }
         
         await page.render({ canvasContext: context, viewport }).promise;
-        
         const dataUrl = canvas.toDataURL(format, parseFloat(quality));
-        downloadImage(dataUrl, `page_${pageNum}.${ext}`);
-        
-        // Small delay to prevent browser from blocking multiple downloads
-        await delay(500);
+        const baseName = file ? file.name.replace(/\.pdf$/i, '') : 'trang';
+        downloadImage(dataUrl, `${baseName}-trang-${pageNum}.${ext}`);
+      } else {
+        // Nhiều trang: đóng gói vào JSZip tải 1 lần
+        const JSZip = (await import('jszip')).default;
+        const zip = new JSZip();
+
+        for (const pageIndex of selectedArray) {
+          const pageNum = pageIndex + 1;
+          const page = await pdfRef.getPage(pageNum);
+          const viewport = page.getViewport({ scale: parseFloat(scale) });
+          
+          const canvas = document.createElement('canvas');
+          const context = canvas.getContext('2d');
+          canvas.height = viewport.height;
+          canvas.width = viewport.width;
+          
+          if (format === 'image/jpeg') {
+            context.fillStyle = '#ffffff';
+            context.fillRect(0, 0, canvas.width, canvas.height);
+          }
+          
+          await page.render({ canvasContext: context, viewport }).promise;
+          const dataUrl = canvas.toDataURL(format, parseFloat(quality));
+          const base64Data = dataUrl.split(',')[1];
+          zip.file(`trang_${pageNum}.${ext}`, base64Data, { base64: true });
+        }
+
+        const zipBlob = await zip.generateAsync({ type: 'blob' });
+        const url = URL.createObjectURL(zipBlob);
+        const a = document.createElement('a');
+        a.href = url;
+        const baseName = file ? file.name.replace(/\.pdf$/i, '') : 'anh-pdf';
+        a.download = `${baseName}-danh-sach-anh.zip`;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        URL.revokeObjectURL(url);
       }
     } catch (error) {
       console.error("Error converting PDF:", error);
