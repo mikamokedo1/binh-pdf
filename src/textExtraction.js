@@ -1,5 +1,10 @@
 import { generateId } from './constants';
 import { PDFDocument, PDFName } from 'pdf-lib';
+import {
+  detectLegacyVietnameseEncoding,
+  decodeLegacyVietnamese,
+  mapLegacyFontToUnicodeFamily,
+} from './vietnameseEncoding';
 
 // ── Read bold/italic/fontFamily from embedded TrueType font binary ──
 // OS/2 table: usWeightClass (≥600 = bold), fsSelection
@@ -373,19 +378,42 @@ export async function extractTextItems(page, pdfBytes, pageIndex, canvas, render
                   italic = italic || desc.italic;
                 }
 
-                // Detect font family: descriptor binary > font name > flags-based fallback
-                const detectedFamily = (desc?.fontFamily ? mapToStandardFontWithFlags(desc.fontFamily, desc) : null)
-                  || mapToStandardFontWithFlags(name, desc);
+                // Detect legacy Vietnamese encodings (VNI-Windows, TCVN3/ABC)
+                const legacyEncoding = detectLegacyVietnameseEncoding(name, desc?.fontFamily);
 
-                fontInfoMap[fn] = { bold, italic, name, detectedFamily };
+                // Detect font family: legacy Unicode map > descriptor binary > font name > flags-based fallback
+                const detectedFamily = legacyEncoding
+                  ? mapLegacyFontToUnicodeFamily(desc?.fontFamily || name, desc)
+                  : (desc?.fontFamily ? mapToStandardFontWithFlags(desc.fontFamily, desc) : null)
+                    || mapToStandardFontWithFlags(name, desc);
+
+                fontInfoMap[fn] = { bold, italic, name, detectedFamily, legacyEncoding };
               } else {
                 // fontObj is not available — try to detect family from the font key name
-                fontInfoMap[fn] = { bold: isBoldFromName(fn), italic: isItalicFromName(fn), name: fn, detectedFamily: mapToStandardFontWithFlags(fn, null) };
+                const legacyEncoding = detectLegacyVietnameseEncoding(fn);
+                fontInfoMap[fn] = {
+                  bold: isBoldFromName(fn),
+                  italic: isItalicFromName(fn),
+                  name: fn,
+                  detectedFamily: legacyEncoding
+                    ? mapLegacyFontToUnicodeFamily(fn, null)
+                    : mapToStandardFontWithFlags(fn, null),
+                  legacyEncoding,
+                };
               }
               resolve();
             });
           } catch {
-            fontInfoMap[fn] = { bold: isBoldFromName(fn), italic: isItalicFromName(fn), name: fn, detectedFamily: mapToStandardFontWithFlags(fn, null) };
+            const legacyEncoding = detectLegacyVietnameseEncoding(fn);
+            fontInfoMap[fn] = {
+              bold: isBoldFromName(fn),
+              italic: isItalicFromName(fn),
+              name: fn,
+              detectedFamily: legacyEncoding
+                ? mapLegacyFontToUnicodeFamily(fn, null)
+                : mapToStandardFontWithFlags(fn, null),
+              legacyEncoding,
+            };
             resolve();
           }
         })
@@ -458,7 +486,9 @@ export async function extractTextItems(page, pdfBytes, pageIndex, canvas, render
     const fi = fontInfoMap[item.fontName];
     const bold = fi ? fi.bold : false;
     const italic = fi ? fi.italic : false;
-    const cssFontFamily = style?.fontFamily || '';
+    const legacyEncoding = fi?.legacyEncoding || null;
+    // Clear embedded pdfjs font family when decoded from legacy VNI/TCVN3 so textarea renders with a Unicode font
+    const cssFontFamily = legacyEncoding ? '' : (style?.fontFamily || '');
     const detectedFamily = fi?.detectedFamily
       || mapToStandardFontWithFlags(fi?.name || item.fontName, null)
       || mapFromCssFamily(cssFontFamily)
@@ -471,7 +501,7 @@ export async function extractTextItems(page, pdfBytes, pageIndex, canvas, render
       str: item.str, x: viewX, y,
       width: item.width, height, fontSize,
       fontName: item.fontName, bold, italic, detectedFamily,
-      cssFontFamily,
+      cssFontFamily, legacyEncoding,
       color, ascent, visualAscent,
     });
   }
@@ -664,8 +694,11 @@ function groupItems(items) {
     const gap = curr.x - (last.x + last.width);
     const closeEnough = gap < first.fontSize * 1.5;
     const sameStyle = curr.bold === first.bold && curr.italic === first.italic;
+    const sameEncoding =
+      (curr.legacyEncoding?.encoding || '') === (first.legacyEncoding?.encoding || '') &&
+      Boolean(curr.legacyEncoding?.uppercaseOnly) === Boolean(first.legacyEncoding?.uppercaseOnly);
 
-    if (sameBaseline && closeEnough && sameStyle) {
+    if (sameBaseline && closeEnough && sameStyle && sameEncoding) {
       currentGroup.push(curr);
     } else {
       groups.push(mergeGroup(currentGroup));
@@ -691,6 +724,12 @@ function mergeGroup(items) {
       gapCount++;
     }
     str += items[i].str;
+  }
+
+  // Convert legacy Vietnamese encodings (VNI-Windows / TCVN3) to Unicode AFTER merging
+  // so kerning-split character sequences (e.g. "Co" + "âng") decode cleanly.
+  if (items[0].legacyEncoding) {
+    str = decodeLegacyVietnamese(str, items[0].legacyEncoding);
   }
 
   let letterSpacing = 0;

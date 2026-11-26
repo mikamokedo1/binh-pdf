@@ -5,13 +5,14 @@
   min-height: 100vh;
   background-color: #fafbfc;
   color: #1a1a2e;
-  overflow-x: hidden;
+  overflow-x: clip;
 }
 
 /* ===== NAVBAR ===== */
 .navbar {
   position: sticky;
   top: 0;
+  width: 100%;
   z-index: 100;
   backdrop-filter: blur(16px);
   -webkit-backdrop-filter: blur(16px);

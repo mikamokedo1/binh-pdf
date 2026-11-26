@@ -79,7 +79,7 @@
 html, body {
   width: 100%;
   min-height: 100%;
-  overflow-x: hidden;
+  overflow-x: clip;
 }
 
 body {
@@ -104,7 +104,7 @@ body {
   background: transparent;
 }
 ::-webkit-scrollbar-thumb {
-  background: var(--bg-elevated);
+  background: var(--border-hover);
   border-radius: 3px;
 }
 ::-webkit-scrollbar-thumb:hover {
@@ -124,14 +124,17 @@ body {
   display: flex;
   flex-direction: column;
   min-height: 100vh;
-  width: 100vw;
-  overflow-x: hidden;
+  width: 100%;
+  overflow-x: clip;
 }
 
 /* ============================================
    Header / Toolbar
    ============================================ */
 .header {
+  position: sticky;
+  top: 0;
+  width: 100%;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -142,6 +145,7 @@ body {
   flex-shrink: 0;
   z-index: 100;
   backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
   overflow: visible;
 }
 
@@ -333,7 +337,10 @@ body {
    ============================================ */
 .workspace {
   display: flex;
-  flex: 1;
+  flex: 0 0 auto;
+  height: calc(100vh - 56px);
+  height: calc(100dvh - 56px);
+  min-height: 480px;
   overflow: hidden;
 }
 
@@ -342,6 +349,8 @@ body {
    ============================================ */
 .sidebar {
   width: 180px;
+  height: 100%;
+  min-height: 0;
   background: var(--bg-secondary);
   border-right: 1px solid var(--border-color);
   display: flex;
@@ -358,11 +367,14 @@ body {
   text-transform: uppercase;
   letter-spacing: 0.08em;
   border-bottom: 1px solid var(--border-color);
+  flex-shrink: 0;
 }
 
 .sidebar-pages {
   flex: 1;
+  min-height: 0;
   overflow-y: auto;
+  overscroll-behavior: contain;
   padding: var(--space-sm);
   display: flex;
   flex-direction: column;
@@ -371,6 +383,7 @@ body {
 
 .page-thumb {
   position: relative;
+  flex-shrink: 0;
   border-radius: var(--radius-sm);
   border: 2px solid transparent;
   cursor: pointer;
@@ -413,6 +426,8 @@ body {
    ============================================ */
 .editor-area {
   flex: 1;
+  min-width: 0;
+  min-height: 0;
   display: flex;
   flex-direction: column;
   overflow: hidden;
@@ -422,7 +437,9 @@ body {
 
 .canvas-container {
   flex: 1;
+  min-height: 0;
   overflow: auto;
+  overscroll-behavior: contain;
   display: flex;
   align-items: flex-start;
   justify-content: center;
@@ -762,12 +779,15 @@ body {
    ============================================ */
 .properties-panel {
   width: 240px;
+  height: 100%;
+  min-height: 0;
   background: var(--bg-secondary);
   border-left: 1px solid var(--border-color);
   display: flex;
   flex-direction: column;
   flex-shrink: 0;
   overflow-y: auto;
+  overscroll-behavior: contain;
 }
 
 .panel-section {

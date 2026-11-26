@@ -353,6 +353,16 @@ export default function App() {
       };
 
       // 2. Create an editable text block preserving original style
+      const fontFamily = item.detectedFamily || 'Arial';
+      const cssFontFamily = item.cssFontFamily || '';
+      const measuredWidth = measureTextWidth(
+        item.str,
+        item.fontSize,
+        fontFamily,
+        item.bold || false,
+        item.italic || false,
+        cssFontFamily
+      );
 
       const textBlock = {
         id: generateId(),
@@ -360,13 +370,14 @@ export default function App() {
         extractedItemId: item.id, // link back to extracted item for undo support
         x: item.x,
         y: item.y,
-        width: item.width, // exactly match the bounding box
+        // Ensure box fits converted/fallback Unicode fonts (e.g. condensed VNI -> Arial) on one line
+        width: Math.max(item.width, Math.ceil(measuredWidth) + 4),
         height: item.height,
         text: item.str,
         fontSize: item.fontSize,
-        fontFamily: item.detectedFamily || 'Arial',
-        cssFontFamily: item.cssFontFamily || '',
-        originalFontFamily: item.detectedFamily || 'Arial',
+        fontFamily,
+        cssFontFamily,
+        originalFontFamily: fontFamily,
         color: item.color || '#000000',
         bold: item.bold || false,
         italic: item.italic || false,
